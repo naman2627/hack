@@ -1,32 +1,24 @@
-# VoiceBeat - Backend
+# VoiceCRM - Backend
 
 ```bash
 cd backend
+python3 -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-python -m uvicorn main:app --reload --port 8000
+cp .env.example .env             # then paste SARVAM_API_KEY into .env
+python -m uvicorn main:app --reload --reload-include .env --port 8000
 ```
 
-Runs with **zero environment variables** - STT and extraction fall back to a
-deterministic mock, so the demo never hard-fails. Set `SARVAM_API_KEY` or
-`OPENAI_API_KEY`, in the environment or in `backend/.env` (copy `.env.example`),
-to go live. In live mode, audio that cannot be transcribed returns an error, never
-the mock transcript. Check which mode you are in at `GET /api/health`.
+`SARVAM_API_KEY` is the only key needed. It runs speech to text and the report.
+`OPENAI_API_KEY` is an optional backup for both. Without any key, "Try Sample" still
+works but recordings return an error.
 
-## Endpoints
+`GET /api/health` shows `live`, `mock` or `off` for each step. If a provider fails,
+the reason is in the server log.
 
-| Method | Path | Returns |
-| --- | --- | --- |
-| `POST` | `/api/visits/process` | one Visit - multipart `file`, or JSON `{"transcript": "..."}` |
-| `GET` | `/api/visits` | bare array of Visits, newest first |
-| `GET` | `/api/visits/due-today` | bare array of Visits where `is_due_today` is true |
-| `GET` | `/api/samples` | 2 items: `{id, label, transcript}` for the demo button |
-| `GET` | `/api/health` | `{status, stt, llm}` |
+Sarvam takes at most 30 seconds of audio per request. The frontend sends WAV, and the
+backend splits longer notes at quiet moments.
 
-Errors always return `{"error": {"code": "...", "message": "..."}}`.
+The API is described in [`CONTRACT.md`](../CONTRACT.md). Visits are kept in memory.
 
-## Demo warning
-
-`sample_visits/visit_02.json` has `follow_up_date` hardcoded to **2026-12-20**
-(today in Asia/Kolkata when generated) so "Promises Due Today" is never empty on
-stage. **If the demo slips past midnight IST, bump that date** - otherwise it just
-shows as overdue (`is_due_today` is `follow_up_date <= today`, so it stays true).
+Tests: `python -m unittest discover tests`

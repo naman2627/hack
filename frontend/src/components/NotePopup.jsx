@@ -136,7 +136,7 @@ function Ready({ visit, onView }) {
 
       {visit.is_canned && (
         <p className="mt-4 rounded-2xl border border-line bg-canvas px-3 py-2.5 text-sm">
-          Sample report: the backend has no speech key, so your audio was not transcribed.
+          Sample report: the backend is in mock mode, so your audio was not transcribed.
         </p>
       )}
 

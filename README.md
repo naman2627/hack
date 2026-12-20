@@ -1,4 +1,4 @@
-# VoiceBeat
+# VoiceCRM
 
 Hinglish voice-note → structured visit report, for FMCG/distribution sales reps.
 
@@ -24,8 +24,8 @@ hack/
 ├── CONTRACT.md                 # API contract — read this first
 ├── backend/
 │   ├── main.py                 # FastAPI app + CORS + endpoints
-│   ├── extractor.py            # STT wrapper + LLM extraction + mock fallback
-│   ├── sample_visits/          # 2 pre-loaded Hinglish visits
+│   ├── extractor.py            # STT wrapper + LLM extraction + rule-based fallback
+│   ├── sample_visits/          # 2 Hinglish notes for "Try Sample"
 │   ├── requirements.txt
 │   └── .env.example
 └── frontend/
@@ -43,10 +43,10 @@ Two terminals.
 **Backend** (port 8000):
 ```bash
 cd backend
-python -m venv .venv
-.venv\Scripts\activate          # Windows
+python3 -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-uvicorn main:app --reload --port 8000
+python -m uvicorn main:app --reload --reload-include .env --port 8000
 ```
 
 **Frontend** (port 5173):
@@ -60,12 +60,12 @@ Open http://localhost:5173.
 
 ## API keys
 
-Optional. Copy `backend/.env.example` to `backend/.env` and fill in what you have.
-With no keys the backend runs on its mock extractor and still returns valid reports —
-the demo never stalls.
+Copy `backend/.env.example` to `backend/.env` and paste in `SARVAM_API_KEY`. That one key
+covers speech to text and the report. `OPENAI_API_KEY` is an optional backup. Sending on
+WhatsApp needs no key: the button opens WhatsApp with the message filled in.
 
 ## Demo safety
 
-Two Hinglish sample visits ship in `backend/sample_visits/`. The frontend has a
-**Use Sample** button so the stage demo works without a microphone, without a network,
+Two Hinglish sample notes ship in `backend/sample_visits/`. The frontend has a
+**Try Sample** button so the stage demo works without a microphone, without a network,
 and without API keys.

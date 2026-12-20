@@ -1,12 +1,4 @@
 {
-  "id": "visit_02",
-  "transcript": "Verma ji ke kirana store gaya tha. Pichle mahine ka udhaar pending hai, 15000 ka. Unhone bola aaj shaam tak clear kar denge. 10 peti premium SKU ka order bhi diya hai. Stock kam hai unke paas, jaldi delivery chahiye. Mujhe aaj hi call karke payment confirm karna hai.",
-  "shop_name": "Verma Kirana Store",
-  "products_discussed": ["10 peti premium SKU"],
-  "order_summary": "10 cartons requested",
-  "promises": ["Payment to be cleared today", "Pending dues of Rs 15000 to be cleared"],
-  "next_steps": ["Confirm dispatch", "Call to confirm"],
-  "follow_up_date": "2026-12-20",
-  "is_due_today": true,
-  "whatsapp_draft": "Namaste Verma ji, aapka order (10 peti premium SKU) note kar liya hai, delivery jaldi karwa denge. Pichle mahine ka Rs 15000 aaj shaam tak clear ho jayega - confirm kar dijiyega. Dhanyawad!"
+  "label": "Verma Kirana Store - payment due today",
+  "transcript": "Verma ji ke kirana store gaya tha. Pichle mahine ka udhaar pending hai, 15000 ka. Unhone bola aaj shaam tak clear kar denge. 10 peti premium SKU ka order bhi diya hai. Stock kam hai unke paas, jaldi delivery chahiye. Mujhe aaj hi call karke payment confirm karna hai."
 }

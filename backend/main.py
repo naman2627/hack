@@ -1,35 +1,36 @@
-"""VoiceBeat - FastAPI app, CORS, in-memory store, frozen API contract.
+"""VoiceCRM - FastAPI app, CORS, in-memory store. The API is described in CONTRACT.md.
 
 Run:  python -m uvicorn main:app --reload --port 8000
-Zero environment variables required.
+Recordings need a key in backend/.env. Sample notes work without one.
 """
 
 from __future__ import annotations
 
 import json
-from datetime import timedelta
+from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Literal, Optional
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from extractor import (
+    IST,
+    ExtractionError,
     TranscriptionError,
     extract,
-    is_iso_date,
     llm_mode,
     stt_mode,
     today_ist,
     transcribe,
 )
 
-app = FastAPI(title="VoiceBeat API", version="1.0.0")
+app = FastAPI(title="VoiceCRM API", version="2.0.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -43,38 +44,33 @@ SAMPLES_DIR = Path(__file__).parent / "sample_visits"
 
 
 # ==========================================================================
-# Frozen contract model - key ORDER here is the key order in every response
+# Response models - key ORDER here is the key order in every response
 # ==========================================================================
+class Promised(BaseModel):
+    order_items: Optional[str]
+    payment_amount: Optional[int]
+    payment_due_date: Optional[str]
+
+
+class NextStep(BaseModel):
+    action: str
+    due_date: Optional[str]
+
+
 class Visit(BaseModel):
     id: str
-    transcript: str = ""
-    shop_name: str = ""
-    products_discussed: List[str] = Field(default_factory=list)
-    order_summary: str = ""
-    promises: List[str] = Field(default_factory=list)
-    next_steps: List[str] = Field(default_factory=list)
-    follow_up_date: str = ""
+    timestamp: str
+    client_name: str
+    visit_summary: str
+    discussed: List[str]
+    promised: Promised
+    next_steps: List[NextStep]
+    missing_info: List[str]
+    risk_alert: Optional[str]
+    sentiment: Literal["Positive", "Neutral", "At-Risk"]
     is_due_today: bool = False
-    whatsapp_draft: str = ""
-
-    @field_validator("transcript", "shop_name", "order_summary", "whatsapp_draft", mode="before")
-    @classmethod
-    def _no_null_str(cls, v: Any) -> str:
-        return "" if v is None else str(v)
-
-    @field_validator("products_discussed", "promises", "next_steps", mode="before")
-    @classmethod
-    def _no_null_list(cls, v: Any) -> List[str]:
-        if v is None:
-            return []
-        return [str(x) for x in v]
-
-    @field_validator("follow_up_date", mode="before")
-    @classmethod
-    def _valid_date(cls, v: Any) -> str:
-        if is_iso_date(v):
-            return v
-        return (today_ist() + timedelta(days=2)).isoformat()
+    whatsapp_draft: str
+    transcript: str
 
 
 class Sample(BaseModel):
@@ -91,8 +87,10 @@ SAMPLES: List[Sample] = []
 
 
 def stamp(visit: Visit) -> Visit:
-    """Compute is_due_today at RESPONSE time: follow_up_date <= today (IST)."""
-    visit.is_due_today = visit.follow_up_date <= today_ist().isoformat()
+    """Compute is_due_today at RESPONSE time: a promise or next step is due, or overdue (IST)."""
+    dates = [visit.promised.payment_due_date, *(step.due_date for step in visit.next_steps)]
+    today = today_ist().isoformat()
+    visit.is_due_today = any(d is not None and d <= today for d in dates)
     return visit
 
 
@@ -102,22 +100,11 @@ def next_id() -> str:
 
 @app.on_event("startup")
 def load_samples() -> None:
-    VISITS.clear()
+    """The "Try Sample" notes. They only become visits when someone submits them."""
     SAMPLES.clear()
-
     for path in sorted(SAMPLES_DIR.glob("*.json")):
         data: Dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
-        VISITS.append(Visit(**data))
-
-    for i, visit in enumerate(VISITS[:2], start=1):
-        kind = "follow-up due" if visit.follow_up_date <= today_ist().isoformat() else "good visit"
-        SAMPLES.append(
-            Sample(
-                id=f"sample_{i:02d}",
-                label=f"{visit.shop_name} - {kind}",
-                transcript=visit.transcript,
-            )
-        )
+        SAMPLES.append(Sample(id=path.stem, **data))
 
 
 # ==========================================================================
@@ -140,7 +127,12 @@ async def http_error(_: Request, exc: StarletteHTTPException) -> JSONResponse:
 
 @app.exception_handler(TranscriptionError)
 async def transcription_error(_: Request, exc: TranscriptionError) -> JSONResponse:
-    return error_response(500, "INTERNAL_ERROR", str(exc))
+    return error_response(502, "TRANSCRIPTION_FAILED", str(exc))
+
+
+@app.exception_handler(ExtractionError)
+async def extraction_error(_: Request, exc: ExtractionError) -> JSONResponse:
+    return error_response(502, "EXTRACTION_FAILED", str(exc))
 
 
 @app.exception_handler(RequestValidationError)
@@ -187,7 +179,12 @@ async def process_visit(request: Request) -> Visit:
         raise HTTPException(status_code=400, detail="Provide an audio file or a transcript.")
 
     fields = await run_in_threadpool(extract, transcript)
-    visit = Visit(id=next_id(), transcript=transcript, **fields)
+    visit = Visit(
+        id=next_id(),
+        timestamp=datetime.now(IST).strftime("%I:%M %p"),
+        transcript=transcript,
+        **fields,
+    )
     stamp(visit)
     VISITS.append(visit)
     return visit

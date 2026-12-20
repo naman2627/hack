@@ -1,12 +1,4 @@
 {
-  "id": "visit_01",
-  "transcript": "Aaj Sharma ji ki dukaan pe gaya tha. Unhone 20 cartons classic SKU maange hain. Naye trade scheme ke baare mein bhi poocha, kaafi interested lag rahe the. Payment Friday tak kar denge bola unhone. Mujhe dispatch confirm karna hai aur scheme ka PDF bhejna hai.",
-  "shop_name": "Sharma General Store",
-  "products_discussed": ["20 cartons classic SKU", "New trade scheme"],
-  "order_summary": "20 cartons requested",
-  "promises": ["Payment by Friday"],
-  "next_steps": ["Confirm dispatch", "Send scheme PDF"],
-  "follow_up_date": "2026-12-25",
-  "is_due_today": false,
-  "whatsapp_draft": "Namaste Sharma ji, aapka order (20 cartons classic SKU) note kar liya hai. Payment Friday tak - confirm kar dijiyega. Main dispatch confirm kar deta hoon aur scheme ka PDF bhej raha hoon. Dhanyawad!"
+  "label": "Sharma General Store - good visit",
+  "transcript": "Aaj Sharma ji ki dukaan pe gaya tha. Unhone 20 cartons classic SKU maange hain. Naye trade scheme ke baare mein bhi poocha, kaafi interested lag rahe the. Payment Friday tak kar denge bola unhone. Mujhe dispatch confirm karna hai aur scheme ka PDF bhejna hai."
 }

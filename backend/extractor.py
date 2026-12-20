@@ -1,21 +1,27 @@
-"""VoiceBeat - STT wrapper + LLM structured extraction + deterministic mock fallback.
+"""VoiceCRM - speech to text, then transcript to visit report.
 
-Offline-safe by design: with zero environment variables set, every function here
-returns a valid, realistic result. The demo never hard-fails on a missing key.
+SARVAM_API_KEY alone runs both steps. OPENAI_API_KEY is an optional backup for both.
+With no key, transcripts (the sample notes) still work through the rules in part 3,
+but recordings raise TranscriptionError: a report is never invented for real audio.
 
 Public API:
     transcribe(audio_bytes, filename) -> str
-    extract(transcript)               -> dict matching the frozen Visit contract
-    stt_mode()                        -> "live" | "mock"
+    extract(transcript)               -> dict of the report fields in CONTRACT.md
+    stt_mode()                        -> "live" | "mock" | "off"
     llm_mode()                        -> "live" | "mock"
 """
 
 from __future__ import annotations
 
+import array
+import io
 import json
 import logging
+import mimetypes
 import os
 import re
+import wave
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -38,10 +44,21 @@ OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "").strip()
 STT_PROVIDER = os.getenv("STT_PROVIDER", "").strip().lower()
 
 SARVAM_STT_URL = "https://api.sarvam.ai/speech-to-text"
+SARVAM_CHAT_URL = "https://api.sarvam.ai/v1/chat/completions"
 OPENAI_STT_URL = "https://api.openai.com/v1/audio/transcriptions"
 OPENAI_CHAT_URL = "https://api.openai.com/v1/chat/completions"
 
-HTTP_TIMEOUT = 25
+# Overridable because providers retire model names.
+SARVAM_STT_MODEL = os.getenv("SARVAM_STT_MODEL", "").strip() or "saaras:v4"
+SARVAM_CHAT_MODEL = os.getenv("SARVAM_CHAT_MODEL", "").strip() or "sarvam-105b"
+OPENAI_STT_MODEL = os.getenv("OPENAI_STT_MODEL", "").strip() or "whisper-1"
+OPENAI_CHAT_MODEL = os.getenv("OPENAI_CHAT_MODEL", "").strip() or "gpt-4o-mini"
+
+# Two steps with two providers each must finish inside the frontend's 90 s limit.
+HTTP_TIMEOUT = 20
+
+# Sarvam accepts at most 30 s of audio per request.
+MAX_CHUNK_SECONDS = 28
 
 MOCK_TRANSCRIPT = (
     "Aaj Sharma ji ki dukaan pe gaya tha. Unhone 20 cartons classic SKU maange hain. "
@@ -70,177 +87,362 @@ def is_iso_date(value: Any) -> bool:
 def stt_mode() -> str:
     if STT_PROVIDER == "mock":
         return "mock"
-    return "live" if (SARVAM_API_KEY or OPENAI_API_KEY) else "mock"
+    return "live" if (SARVAM_API_KEY or OPENAI_API_KEY) else "off"
 
 
 def llm_mode() -> str:
-    return "live" if OPENAI_API_KEY else "mock"
+    return "live" if (SARVAM_API_KEY or OPENAI_API_KEY) else "mock"
 
 
 # ==========================================================================
 # 1. Speech to text
 # ==========================================================================
 class TranscriptionError(Exception):
-    """Every configured speech-to-text provider failed."""
+    """The audio could not be turned into text. The message is shown to the rep."""
+
+
+class ExtractionError(Exception):
+    """The transcript could not be turned into a report. Shown to the rep."""
 
 
 def transcribe(audio_bytes: bytes, filename: str) -> str:
     """Transcribe Hinglish audio, trying each configured provider in turn.
 
-    The canned transcript is only ever returned in mock mode. In live mode a
-    failure raises TranscriptionError, so we never invent a visit. Returns ""
-    if a provider worked but heard no speech.
+    The canned transcript is only returned when STT_PROVIDER=mock. Returns "" if a
+    provider worked but heard no speech.
     """
-    if stt_mode() == "mock":
+    mode = stt_mode()
+    if mode == "mock":
         return MOCK_TRANSCRIPT
+    if mode == "off":
+        raise TranscriptionError(
+            "Recordings need a speech key. Add SARVAM_API_KEY to backend/.env, then try again."
+        )
 
     providers = []
     if SARVAM_API_KEY:
-        providers.append(_try_sarvam)
+        providers.append(_sarvam_stt)
     if OPENAI_API_KEY:
-        providers.append(_try_whisper)
+        providers.append(_openai_stt)
     if STT_PROVIDER == "openai":
         providers.reverse()
 
     heard_silence = False
+    reason = ""
     for provider in providers:
-        text = provider(audio_bytes, filename)
+        try:
+            text = provider(audio_bytes, filename)
+        except Exception as exc:
+            logger.warning("%s failed: %s", provider.__name__, _describe(exc))
+            reason = reason or _reason(exc)
+            continue
         if text:
             return text
-        if text is not None:
-            heard_silence = True
+        heard_silence = True
 
     if heard_silence:
         return ""
-    raise TranscriptionError("Could not transcribe the audio. Please try again.")
+    raise TranscriptionError(reason or "Could not transcribe the audio. Please try again.")
 
 
-def _try_sarvam(audio_bytes: bytes, filename: str) -> Optional[str]:
+def _describe(exc: Exception) -> str:
+    """The provider's own explanation, for the server log."""
+    response = getattr(exc, "response", None)
+    return f"{exc} {response.text[:300]}" if response is not None else str(exc)
+
+
+def _reason(exc: Exception) -> str:
+    """What the rep can do about a provider error, or "" if nothing specific."""
+    status = getattr(getattr(exc, "response", None), "status_code", None)
+    if status in (401, 403):
+        return "The API key was rejected. Check the keys in backend/.env."
+    if status in (402, 429):
+        return "The API credits or rate limit are used up. Check the provider's dashboard."
+    return ""
+
+
+def _audio_part(audio_bytes: bytes, filename: str) -> Dict[str, Any]:
+    # mimetypes calls .webm and .mp4 video, but browsers record audio into them.
+    mime = (mimetypes.guess_type(filename)[0] or "audio/webm").replace("video/", "audio/")
+    return {"file": (filename, audio_bytes, mime)}
+
+
+def _sarvam_stt(audio_bytes: bytes, filename: str) -> str:
+    chunks = _split_wav(audio_bytes)
+    if len(chunks) == 1:
+        return _sarvam_stt_chunk(chunks[0], filename)
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        texts = pool.map(lambda chunk: _sarvam_stt_chunk(chunk, filename), chunks)
+        return " ".join(text for text in texts if text)
+
+
+def _sarvam_stt_chunk(audio_bytes: bytes, filename: str) -> str:
+    resp = requests.post(
+        SARVAM_STT_URL,
+        headers={"api-subscription-key": SARVAM_API_KEY},
+        files=_audio_part(audio_bytes, filename),
+        data={"model": SARVAM_STT_MODEL, "mode": "codemix", "language_code": "hi-IN"},
+        timeout=HTTP_TIMEOUT,
+    )
+    resp.raise_for_status()
+    return (resp.json()["transcript"] or "").strip()
+
+
+def _openai_stt(audio_bytes: bytes, filename: str) -> str:
+    resp = requests.post(
+        OPENAI_STT_URL,
+        headers={"Authorization": f"Bearer {OPENAI_API_KEY}"},
+        files=_audio_part(audio_bytes, filename),
+        data={"model": OPENAI_STT_MODEL},
+        timeout=HTTP_TIMEOUT,
+    )
+    resp.raise_for_status()
+    return (resp.json()["text"] or "").strip()
+
+
+def _split_wav(audio_bytes: bytes) -> List[bytes]:
+    """Cut a long 16-bit mono WAV (what the frontend sends) at its quiet moments.
+
+    Anything else is returned whole.
+    """
     try:
-        resp = requests.post(
-            SARVAM_STT_URL,
-            headers={"api-subscription-key": SARVAM_API_KEY},
-            files={"file": (filename, audio_bytes, "audio/webm")},
-            data={"model": "saarika:v2", "language_code": "hi-IN"},
-            timeout=HTTP_TIMEOUT,
-        )
-        resp.raise_for_status()
-        return resp.json()["transcript"].strip()
-    except Exception as exc:
-        logger.warning("Sarvam STT failed: %s", exc)
-        return None
+        with wave.open(io.BytesIO(audio_bytes)) as source:
+            if source.getsampwidth() != 2 or source.getnchannels() != 1:
+                return [audio_bytes]
+            rate = source.getframerate()
+            samples = array.array("h", source.readframes(source.getnframes()))
+    except (wave.Error, EOFError, ValueError):
+        return [audio_bytes]
+
+    limit = MAX_CHUNK_SECONDS * rate
+    if len(samples) <= limit:
+        return [audio_bytes]
+
+    window = rate // 5
+    chunks = []
+    start = 0
+    while len(samples) - start > limit:
+        # The quietest 0.2 s within the last 8 s, so words are not cut in half.
+        cut = min(
+            range(start + limit - 8 * rate, start + limit - window, window),
+            key=lambda i: sum(map(abs, samples[i : i + window])),
+        ) + window // 2
+        chunks.append(samples[start:cut])
+        start = cut
+    chunks.append(samples[start:])
+    return [_wav_bytes(chunk, rate) for chunk in chunks]
 
 
-def _try_whisper(audio_bytes: bytes, filename: str) -> Optional[str]:
-    try:
-        resp = requests.post(
-            OPENAI_STT_URL,
-            headers={"Authorization": f"Bearer {OPENAI_API_KEY}"},
-            files={"file": (filename, audio_bytes, "audio/webm")},
-            data={"model": "whisper-1"},
-            timeout=HTTP_TIMEOUT,
-        )
-        resp.raise_for_status()
-        return resp.json()["text"].strip()
-    except Exception as exc:
-        logger.warning("Whisper STT failed: %s", exc)
-        return None
+def _wav_bytes(samples: array.array, rate: int) -> bytes:
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as out:
+        out.setnchannels(1)
+        out.setsampwidth(2)
+        out.setframerate(rate)
+        out.writeframes(samples.tobytes())
+    return buffer.getvalue()
 
 
 # ==========================================================================
 # 2. Structured extraction
 # ==========================================================================
-EXTRACTION_SCHEMA_PROMPT = """You extract structured FMCG sales-visit reports from Hinglish voice-note transcripts.
+SENTIMENTS = ("Positive", "Neutral", "At-Risk")
 
-Return ONLY a JSON object with exactly these keys and types:
-  shop_name: string
-  products_discussed: array of strings
-  order_summary: string
-  promises: array of strings
-  next_steps: array of strings
-  follow_up_date: string in YYYY-MM-DD format
-  whatsapp_draft: string, Hinglish, polite, under 400 chars, starting "Namaste <name> ji,"
+EXTRACTION_PROMPT = """You turn a field sales rep's voice note about a shop visit into a report for an FMCG distributor's CRM. The note is Hinglish and may mix Devanagari and Roman script.
 
-Rules:
-- Never return null. Use "" for empty strings and [] for empty arrays.
-- follow_up_date must be a real date. Resolve relative words against TODAY.
-- Keep Hinglish phrasing natural in whatsapp_draft."""
+Write every field in Roman script and simple English, except whatsapp_draft. Use only what the note says: never guess an amount, date, product or name. Use null (or an empty array) for anything not mentioned.
+
+- client_name: the shop's name, e.g. "Sharma Kirana Store". If only the owner is named, use that, e.g. "Sharma ji".
+- visit_summary: one sentence under 20 words: the order, the payment and any problem.
+- discussed: short points that were talked about, apart from the order and payment themselves.
+- order_items: what was ordered, with quantities, e.g. "40 cartons Maggi".
+- payment_amount: rupees promised, as a whole number ("pandrah hazaar" is 15000, "dedh lakh" is 150000). Do not calculate it from prices.
+- payment_due_date: when the payment was promised.
+- next_steps: what the rep or distributor must do, each a short action with its due_date.
+- risk_alert: a short reason this shop or payment could be lost, such as a competitor's cheaper rate, a complaint or overdue dues. Otherwise null.
+- sentiment: "At-Risk" if there is a risk_alert, "Positive" if the shopkeeper was clearly happy or ordering gladly, otherwise "Neutral".
+- whatsapp_draft: a polite message to the shopkeeper in Roman-script Hinglish, under 400 characters, starting "Namaste <name> ji,". Confirm the order and payment. Never mention the risk or internal notes.
+
+Dates are YYYY-MM-DD. Work out "kal", "parso", "Friday tak" and similar from today's date, always into the future."""
+
+_TEXT = {"type": ["string", "null"]}
+
+
+def _object(**properties: Any) -> Dict[str, Any]:
+    return {
+        "type": "object",
+        "properties": properties,
+        "required": list(properties),
+        "additionalProperties": False,
+    }
+
+
+REPORT_SCHEMA = _object(
+    client_name=_TEXT,
+    visit_summary={"type": "string"},
+    discussed={"type": "array", "items": {"type": "string"}},
+    order_items=_TEXT,
+    payment_amount={"type": ["integer", "null"]},
+    payment_due_date=_TEXT,
+    next_steps={"type": "array", "items": _object(action={"type": "string"}, due_date=_TEXT)},
+    risk_alert=_TEXT,
+    sentiment={"type": "string", "enum": list(SENTIMENTS)},
+    whatsapp_draft={"type": "string"},
+)
 
 
 def extract(transcript: str) -> Dict[str, Any]:
-    """Transcript -> the extractable Visit fields.
-
-    Returns a dict with exactly: shop_name, products_discussed, order_summary,
-    promises, next_steps, follow_up_date, whatsapp_draft.
-    (id/transcript/is_due_today are added by main.py.)
-    """
+    """Transcript -> the report fields. main.py adds id, timestamp, transcript, is_due_today."""
+    providers = []
+    if SARVAM_API_KEY:
+        providers.append(_sarvam_chat)
     if OPENAI_API_KEY:
-        result = _try_llm_extract(transcript)
-        if result:
-            return result
+        providers.append(_openai_chat)
+
+    reason = ""
+    for provider in providers:
+        try:
+            return _finish(json.loads(provider(transcript)), transcript)
+        except Exception as exc:
+            logger.warning("%s failed: %s", provider.__name__, _describe(exc))
+            reason = reason or _reason(exc)
+
+    # The rules only read Roman script, so on Hindi script they would return a blank report.
+    if re.search(r"[\u0900-\u097F]", transcript):
+        raise ExtractionError(reason or "Could not build the report from this note. Please try again.")
     return rule_based_extract(transcript)
 
 
-def _try_llm_extract(transcript: str) -> Optional[Dict[str, Any]]:
-    try:
-        resp = requests.post(
-            OPENAI_CHAT_URL,
-            headers={
-                "Authorization": f"Bearer {OPENAI_API_KEY}",
-                "Content-Type": "application/json",
+def _chat(url: str, headers: Dict[str, str], transcript: str, **options: Any) -> str:
+    today = today_ist()
+    resp = requests.post(
+        url,
+        headers=headers,
+        json={
+            "temperature": 0,
+            "response_format": {
+                "type": "json_schema",
+                "json_schema": {"name": "visit_report", "strict": True, "schema": REPORT_SCHEMA},
             },
-            json={
-                "model": "gpt-4o-mini",
-                "response_format": {"type": "json_object"},
-                "temperature": 0,
-                "messages": [
-                    {
-                        "role": "system",
-                        "content": f"{EXTRACTION_SCHEMA_PROMPT}\n\nTODAY is {today_ist().isoformat()}.",
-                    },
-                    {"role": "user", "content": transcript},
-                ],
-            },
-            timeout=HTTP_TIMEOUT,
+            "messages": [
+                {
+                    "role": "system",
+                    "content": f"{EXTRACTION_PROMPT}\n\nToday is {today:%A}, {today.isoformat()}.",
+                },
+                {"role": "user", "content": transcript},
+            ],
+            **options,
+        },
+        timeout=HTTP_TIMEOUT,
+    )
+    resp.raise_for_status()
+    return resp.json()["choices"][0]["message"]["content"]
+
+
+def _sarvam_chat(transcript: str) -> str:
+    # Reasoning is on by default; a null effort turns it off, which keeps this quick.
+    return _chat(
+        SARVAM_CHAT_URL,
+        {"api-subscription-key": SARVAM_API_KEY, "Authorization": f"Bearer {SARVAM_API_KEY}"},
+        transcript,
+        model=SARVAM_CHAT_MODEL,
+        reasoning_effort=None,
+    )
+
+
+def _openai_chat(transcript: str) -> str:
+    return _chat(
+        OPENAI_CHAT_URL,
+        {"Authorization": f"Bearer {OPENAI_API_KEY}"},
+        transcript,
+        model=OPENAI_CHAT_MODEL,
+    )
+
+
+def _finish(data: Dict[str, Any], transcript: str) -> Dict[str, Any]:
+    """Clean a model's answer and shape it into the report fields."""
+
+    def text(value: Any) -> Optional[str]:
+        cleaned = value.strip() if isinstance(value, str) else ""
+        return None if cleaned.lower() in ("", "null", "none", "n/a", "not mentioned") else cleaned
+
+    def iso(value: Any) -> Optional[str]:
+        return value if is_iso_date(value) else None
+
+    amount = data.get("payment_amount")
+    if isinstance(amount, bool) or not isinstance(amount, (int, float)) or amount <= 0:
+        amount = None
+
+    risk = text(data.get("risk_alert"))
+    sentiment = data.get("sentiment")
+    if sentiment not in SENTIMENTS:
+        sentiment = "At-Risk" if risk else "Neutral"
+
+    return _report(
+        client_name=text(data.get("client_name")),
+        visit_summary=text(data.get("visit_summary")),
+        discussed=[item for item in map(text, data.get("discussed") or []) if item],
+        order_items=text(data.get("order_items")),
+        payment_amount=int(amount) if amount else None,
+        payment_due_date=iso(data.get("payment_due_date")),
+        next_steps=[
+            {"action": text(step.get("action")), "due_date": iso(step.get("due_date"))}
+            for step in data.get("next_steps") or []
+            if text(step.get("action"))
+        ],
+        risk_alert=risk,
+        sentiment=sentiment,
+        whatsapp_draft=text(data.get("whatsapp_draft")),
+        contact=_extract_contact(transcript),
+    )
+
+
+def _report(
+    *,
+    client_name: Optional[str],
+    visit_summary: Optional[str],
+    discussed: List[str],
+    order_items: Optional[str],
+    payment_amount: Optional[int],
+    payment_due_date: Optional[str],
+    next_steps: List[Dict[str, Optional[str]]],
+    risk_alert: Optional[str],
+    sentiment: str,
+    whatsapp_draft: Optional[str],
+    contact: str,
+) -> Dict[str, Any]:
+    """Assemble the report. Missing info is worked out here so it always matches the fields."""
+    missing = [
+        label
+        for label, value in (
+            ("Shop name not mentioned", client_name),
+            ("Order not mentioned", order_items),
+            ("Payment amount not mentioned", payment_amount),
+            ("Payment date not mentioned", payment_due_date),
         )
-        resp.raise_for_status()
-        raw = resp.json()["choices"][0]["message"]["content"]
-        return _coerce(json.loads(raw), transcript)
-    except Exception:
-        return None
-
-
-def _coerce(data: Dict[str, Any], transcript: str) -> Dict[str, Any]:
-    """Force an LLM response into contract-safe types. Never null, never missing."""
-    fallback = rule_based_extract(transcript)
-
-    def as_str(key: str) -> str:
-        v = data.get(key)
-        return v.strip() if isinstance(v, str) and v.strip() else ""
-
-    def as_list(key: str) -> List[str]:
-        v = data.get(key)
-        if isinstance(v, list):
-            return [str(x).strip() for x in v if str(x).strip()]
-        return []
-
-    follow_up = as_str("follow_up_date")
-    if not is_iso_date(follow_up):
-        follow_up = fallback["follow_up_date"]
-
+        if not value
+    ]
     return {
-        "shop_name": as_str("shop_name") or fallback["shop_name"],
-        "products_discussed": as_list("products_discussed"),
-        "order_summary": as_str("order_summary"),
-        "promises": as_list("promises"),
-        "next_steps": as_list("next_steps"),
-        "follow_up_date": follow_up,
-        "whatsapp_draft": (as_str("whatsapp_draft") or fallback["whatsapp_draft"])[:400],
+        "client_name": client_name or "Unknown Shop",
+        "visit_summary": visit_summary
+        or _build_summary(order_items, payment_amount, payment_due_date, risk_alert),
+        "discussed": discussed,
+        "promised": {
+            "order_items": order_items,
+            "payment_amount": payment_amount,
+            "payment_due_date": payment_due_date,
+        },
+        "next_steps": next_steps,
+        "missing_info": missing,
+        "risk_alert": risk_alert,
+        "sentiment": sentiment,
+        "whatsapp_draft": whatsapp_draft
+        or _build_whatsapp_draft(contact, order_items, payment_amount, payment_due_date),
     }
 
 
 # ==========================================================================
-# 3. Deterministic rule-based Hinglish extractor (the always-works path)
+# 3. Rule-based Hinglish extractor, for running without any key
 # ==========================================================================
 WEEKDAYS = {
     "monday": 0, "somvar": 0,
@@ -279,28 +481,45 @@ def _due_today(text: str) -> bool:
     ) is not None
 
 
+def _clauses(text: str) -> List[str]:
+    """Split into clauses, so a payment's date is not taken from the delivery's."""
+    return [c for c in re.split(r"(?<!\brs)\.(?!\d)|,(?!\d)|[;!?\n]|\b(?:aur|and|lekin|but)\b", text) if c.strip()]
+
+
 def rule_based_extract(transcript: str) -> Dict[str, Any]:
     text = transcript.lower()
-
+    clauses = _clauses(text)
     contact = _extract_contact(transcript)
-    shop_name = _extract_shop_name(transcript, contact)
-    products = _extract_products(text)
-    order_summary = _extract_order_summary(text)
-    promises = _extract_promises(text)
-    next_steps = _extract_next_steps(text)
-    follow_up_date = _extract_follow_up_date(text)
 
-    return {
-        "shop_name": shop_name,
-        "products_discussed": products,
-        "order_summary": order_summary,
-        "promises": promises,
-        "next_steps": next_steps,
-        "follow_up_date": follow_up_date,
-        "whatsapp_draft": _build_whatsapp_draft(
-            contact, order_summary, promises, next_steps
-        ),
-    }
+    order_items = _extract_order(text)
+    amount = _extract_amount(text)
+    payment_date = _first_date(clauses, *PAYMENT_WORDS)
+    risk = _extract_risk(clauses)
+
+    return _report(
+        client_name=_extract_shop_name(transcript, contact),
+        visit_summary=None,
+        discussed=_extract_discussed(text),
+        order_items=order_items,
+        payment_amount=amount,
+        payment_due_date=payment_date,
+        next_steps=_extract_next_steps(text, clauses, payment_date),
+        risk_alert=risk,
+        sentiment=_extract_sentiment(clauses, risk, order_items),
+        whatsapp_draft=None,
+        contact=contact,
+    )
+
+
+PAYMENT_WORDS = ("payments?", "paisa", "paise", "udhaar", "dues?", r"clear kar\w*", "de denge")
+DELIVERY_WORDS = (r"dispatch\w*", r"deliver\w*", r"bhej\w*")
+NEGATIONS = ("nahi", "nahin", "no", "not")
+
+# Words after a quantity that are grammar, not part of the product's name.
+ORDER_NOISE = {
+    "ka", "ki", "ke", "ko", "maange", "maanga", "mange", "order", "chahiye", "diya", "diye", "hain",
+    "hai", "bhi", "aur", "and", "bola", "unhone", "liye", "lenge", "bhejna", "kal", "tak",
+}
 
 
 def _extract_contact(transcript: str) -> str:
@@ -333,119 +552,151 @@ def _extract_shop_name(transcript: str, contact: str) -> str:
             return f"{m.group(1).title()} {m.group(2).title()}"
     if contact:
         return f"{contact} General Store"
-    return "Unknown Shop"
+    return ""
 
 
-def _extract_products(text: str) -> List[str]:
-    products: List[str] = []
-
-    for m in re.finditer(rf"(\d+)\s*({UNIT_WORDS})\s*([a-z]+(?:\s+[a-z]+)?)?", text):
-        qty, unit, tail = m.group(1), m.group(2), (m.group(3) or "").strip()
-        noise = {"ka", "ki", "ke", "maange", "order", "chahiye", "diya", "hain", "hai", "bhi", "aur"}
-        tail_words = [w for w in tail.split() if w not in noise]
-        descriptor = " ".join(tail_words[:2]).strip()
-        descriptor = re.sub(r"\bsku\b", "SKU", descriptor)
-        label = f"{qty} {unit} {descriptor}".strip() if descriptor else f"{qty} {unit}"
-        if label not in products:
-            products.append(label)
-
-    if "scheme" in text and "New trade scheme" not in products:
-        products.append("New trade scheme")
-    if _has(text, "samples?"):
-        products.append("Product samples")
-
-    return products
+def _extract_order(text: str) -> Optional[str]:
+    """'20 cartons classic SKU maange hain' -> '20 cartons classic SKU'."""
+    items: List[str] = []
+    for m in re.finditer(rf"(\d+)\s*({UNIT_WORDS})((?:\s+[a-z]+){{0,3}})", text):
+        unit = "cartons" if m.group(2).startswith("peti") else m.group(2)
+        product = []
+        for word in m.group(3).split():
+            if word in ORDER_NOISE:
+                if product:
+                    break
+                continue
+            product.append("SKU" if word == "sku" else word)
+        item = " ".join([m.group(1), unit, *product])
+        if item not in items:
+            items.append(item)
+    return ", ".join(items) or None
 
 
-def _extract_order_summary(text: str) -> str:
-    m = re.search(rf"(\d+)\s*({UNIT_WORDS})", text)
-    if not m:
-        return ""
-    unit = "cartons" if m.group(2).startswith(("carton", "peti")) else m.group(2)
-    return f"{m.group(1)} {unit} requested"
+def _extract_amount(text: str) -> Optional[int]:
+    m = re.search(r"(\d+(?:\.\d+)?)\s*(hazaa?r|thousand|k|lakhs?)\b", text)
+    if m:
+        return int(float(m.group(1)) * (100000 if m.group(2).startswith("lakh") else 1000))
+    m = re.search(r"(?:\brs\.?|\brupees|₹)\s*(\d[\d,]*)|(\d[\d,]{3,})\s*(?:ka|ki|ke|rs|rupees?|rupaye)\b", text)
+    return int((m.group(1) or m.group(2)).replace(",", "")) or None if m else None
 
 
-def _extract_promises(text: str) -> List[str]:
-    promises: List[str] = []
-
-    money = re.search(r"(?:rs\.?|rupees?|₹)\s*([\d,]+)|([\d,]{4,})\s*(?:ka|rupees?)", text)
-    pending = _has(text, "udhaar", "baa?ki", "pending", "balance")
-
-    for word in WEEKDAYS:
-        if _has(text, word) and _has(text, "payments?", "paisa", "paise", "pay", "clear", "de denge"):
-            promises.append(f"Payment by {word.title()}")
-            break
-    else:
-        if _has(text, "payments?", "paisa", "paise", r"clear kar\w*"):
-            if _due_today(text):
-                promises.append("Payment to be cleared today")
-            elif _has(text, "kal", "tomorrow"):
-                promises.append("Payment to be cleared tomorrow")
-            else:
-                promises.append("Payment promised")
-
-    if pending:
-        amount = ""
-        if money:
-            amount = (money.group(1) or money.group(2) or "").strip()
-        promises.append(
-            f"Pending dues of Rs {amount} to be cleared" if amount else "Pending dues to be cleared"
-        )
-
-    return promises
-
-
-def _extract_next_steps(text: str) -> List[str]:
-    steps: List[str] = []
-    if _has(text, r"dispatch\w*", r"deliver\w*", r"bhej\w*"):
-        steps.append("Confirm dispatch")
-    if _has(text, "schemes?", "pdf"):
-        steps.append("Send scheme PDF")
-    if _has(text, "calls?", "phone", r"baat kar\w*"):
-        steps.append("Call to confirm")
-    if _has(text, "dobara", "next visit", "phir aana", "visit karna"):
-        steps.append("Schedule follow-up visit")
-    return steps
-
-
-def _extract_follow_up_date(text: str) -> str:
-    """Resolve Hinglish relative dates. Default: today + 2 days. Never empty."""
+def _date_in(text: str) -> Optional[str]:
+    """Resolve a Hinglish relative date, or None if the text has no date."""
     today = today_ist()
 
-    # Named weekdays win: "aaj ... Payment Friday tak" means Friday, not today.
-    # The "aaj" there describes the visit, not the follow-up.
-    for word, idx in WEEKDAYS.items():
-        if re.search(rf"\b{word}\b", text):
-            ahead = (idx - today.weekday()) % 7 or 7
-            return (today + timedelta(days=ahead)).isoformat()
+    def after(days: int) -> str:
+        return (today + timedelta(days=days)).isoformat()
 
-    if re.search(r"\b(parso|day after)\b", text):
-        return (today + timedelta(days=2)).isoformat()
-    if re.search(r"\b(next week|agle hafte|agle week)\b", text):
-        return (today + timedelta(days=7)).isoformat()
-    if re.search(r"\b(kal|tomorrow)\b", text):
-        return (today + timedelta(days=1)).isoformat()
-    if _due_today(text):
-        return today.isoformat()
+    # Named weekdays win: "aaj bola Friday tak" means Friday.
+    for word, index in WEEKDAYS.items():
+        if _has(text, word):
+            return after((index - today.weekday()) % 7 or 7)
+    if _has(text, "parso", "day after"):
+        return after(2)
+    if _has(text, "next week", "agle hafte", "agle week"):
+        return after(7)
+    if _has(text, "kal", "tomorrow"):
+        return after(1)
+    return today.isoformat() if _due_today(text) else None
 
-    return (today + timedelta(days=2)).isoformat()
+
+def _first_date(clauses: List[str], *words: str) -> Optional[str]:
+    """The date in the first clause that mentions one of the words."""
+    return next((d for d in (_date_in(c) for c in clauses if _has(c, *words)) if d), None)
+
+
+def _extract_discussed(text: str) -> List[str]:
+    points = []
+    if _has(text, "schemes?"):
+        points.append("New trade scheme")
+    if _has(text, "samples?"):
+        points.append("Product samples")
+    if _has(text, "stock"):
+        points.append("Current stock level")
+    if _has(text, "udhaar", "pending", r"baa?ki"):
+        points.append("Pending dues")
+    return points
+
+
+def _extract_next_steps(
+    text: str, clauses: List[str], payment_date: Optional[str]
+) -> List[Dict[str, Optional[str]]]:
+    steps = []
+    if _has(text, *DELIVERY_WORDS):
+        steps.append(("Confirm delivery", _first_date(clauses, *DELIVERY_WORDS)))
+    if _has(text, "pdf"):
+        steps.append(("Send scheme PDF", None))
+    if _has(text, "calls?", "phone", r"baat kar\w*"):
+        steps.append(("Call to confirm", _first_date(clauses, "calls?", "phone", r"baat kar\w*")))
+    if _has(text, "dobara", "next visit", "phir aana", "visit karna"):
+        steps.append(("Visit again", _first_date(clauses, "dobara", "next visit", "phir aana", "visit karna")))
+    if payment_date:
+        steps.append(("Collect payment", payment_date))
+    return [{"action": action, "due_date": due} for action, due in steps]
+
+
+def _extract_risk(clauses: List[str]) -> Optional[str]:
+    signs = (
+        ("Competitor offering a better deal", ("competitors?", "sasta", "saste", "cheaper")),
+        ("May move to another distributor", (r"d(?:oo|u)sre? distributor", "switch")),
+        ("Unhappy with service", ("complaints?", "shikayat", "naraa?z", r"late deliver\w*")),
+        ("Old dues still pending", ("udhaar", "overdue")),
+    )
+    for label, words in signs:
+        if any(_has(c, *words) and not _has(c, *NEGATIONS) for c in clauses):
+            return label
+    return None
+
+
+def _extract_sentiment(clauses: List[str], risk: Optional[str], order_items: Optional[str]) -> str:
+    if risk:
+        return "At-Risk"
+    happy = ("interested", "khush", "happy", "acc?ha", "badhiya")
+    if order_items or any(_has(c, *happy) and not _has(c, *NEGATIONS) for c in clauses):
+        return "Positive"
+    return "Neutral"
+
+
+def _rupees(amount: int) -> str:
+    """15000 -> '₹15,000', 128000 -> '₹1,28,000'."""
+    digits = str(amount)
+    head, tail = digits[:-3], digits[-3:]
+    head = re.sub(r"(?<=\d)(?=(?:\d\d)+$)", ",", head)
+    return f"₹{head},{tail}" if head else f"₹{tail}"
+
+
+def _day(iso_date: str) -> str:
+    """'2026-12-25' -> '25 Dec'."""
+    day = date.fromisoformat(iso_date)
+    return f"{day.day} {day:%b}"
+
+
+def _build_summary(
+    order_items: Optional[str], amount: Optional[int], due: Optional[str], risk: Optional[str]
+) -> str:
+    parts = []
+    if order_items:
+        parts.append(f"Ordered {order_items}")
+    if amount or due:
+        payment = f"{_rupees(amount)} payment" if amount else "payment"
+        parts.append(f"{payment} due {_day(due)}" if due else f"{payment} promised")
+    if risk:
+        parts.append(risk)
+    summary = "; ".join(parts) or "No order or payment discussed"
+    return f"{summary[0].upper()}{summary[1:]}."
 
 
 def _build_whatsapp_draft(
-    contact: str, order_summary: str, promises: List[str], next_steps: List[str]
+    contact: str, order_items: Optional[str], amount: Optional[int], due: Optional[str]
 ) -> str:
-    name = contact if contact else "Sir"
-    parts = [f"Namaste {name} ji,"]
-
-    if order_summary:
-        parts.append(f"aapka order ({order_summary.replace(' requested', '')}) note kar liya hai.")
+    parts = [f"Namaste {contact} ji," if contact else "Namaste ji,"]
+    if order_items:
+        parts.append(f"aapka {order_items} ka order note kar liya hai.")
     else:
-        parts.append("aaj ki mulaqat ke liye dhanyawad.")
-
-    if promises:
-        parts.append(f"{promises[0]} - confirm kar dijiyega.")
-    if next_steps:
-        parts.append(f"Main {next_steps[0].lower()} kar deta hoon.")
-
-    parts.append("Koi bhi zarurat ho to bataiyega. Dhanyawad!")
-    return " ".join(parts)[:400]
+        parts.append("aaj milkar accha laga.")
+    if amount or due:
+        payment = f"{_rupees(amount)} payment" if amount else "Payment"
+        parts.append(f"{payment} {_day(due)} ko collect kar lenge." if due else f"{payment} ki date bata dijiyega.")
+    parts.append("Dhanyawad!")
+    return " ".join(parts)
