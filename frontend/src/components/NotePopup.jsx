@@ -44,7 +44,7 @@ export default function NotePopup({ popup, onClose, onView, onRetry, onSample })
       }}
       onClick={(e) => e.target === dialogRef.current && close()}
       onAnimationEnd={finish}
-      className={`popup w-[calc(100%-2rem)] max-w-sm overflow-x-hidden rounded-3xl bg-paper text-ink shadow-2xl ${
+      className={`popup w-[calc(100%-2rem)] max-w-sm overflow-x-hidden rounded-3xl border border-line bg-paper text-ink shadow-2xl ${
         closing ? 'popup-closing' : ''
       }`}
     >
@@ -55,13 +55,13 @@ export default function NotePopup({ popup, onClose, onView, onRetry, onSample })
         {kind === 'ready' && (
           <>
             <Burst />
-            <span className="relative flex h-16 w-16 animate-pop items-center justify-center rounded-full bg-accent text-white">
+            <span className="relative flex h-16 w-16 animate-pop items-center justify-center rounded-full bg-accent text-canvas">
               <Check size={34} strokeWidth={3} className="draw-check" />
             </span>
           </>
         )}
         {kind === 'error' && (
-          <span className="flex h-16 w-16 animate-pop items-center justify-center rounded-full bg-danger text-white">
+          <span className="flex h-16 w-16 animate-pop items-center justify-center rounded-full bg-danger text-canvas">
             <TriangleAlert size={30} className="animate-shake" />
           </span>
         )}
@@ -97,7 +97,7 @@ export default function NotePopup({ popup, onClose, onView, onRetry, onSample })
                 type="button"
                 autoFocus
                 onClick={onRetry}
-                className="btn flex-1 bg-accent px-3 text-white hover:bg-accent-dark"
+                className="btn flex-1 bg-accent px-3 text-canvas hover:bg-accent-dark"
               >
                 Try Again
               </button>
@@ -161,7 +161,7 @@ function Ready({ visit, onView }) {
           type="button"
           autoFocus
           onClick={onView}
-          className="btn w-full bg-accent text-white hover:bg-accent-dark"
+          className="btn w-full bg-accent text-canvas hover:bg-accent-dark"
         >
           View Report
         </button>

@@ -191,7 +191,7 @@ export default function VoiceRecorder({ wide, busy, onAudio, onSample }) {
           <button
             type="button"
             onClick={stop}
-            className="btn min-h-[56px] bg-accent px-7 text-base font-semibold text-white hover:bg-accent-dark"
+            className="btn min-h-[56px] bg-accent px-7 text-base font-semibold text-canvas hover:bg-accent-dark"
           >
             <Square size={16} fill="currentColor" />
             Stop &amp; Analyze
@@ -220,7 +220,7 @@ export default function VoiceRecorder({ wide, busy, onAudio, onSample }) {
                 type="button"
                 onClick={start}
                 disabled={starting}
-                className="btn relative min-h-[56px] w-full bg-accent text-base font-semibold text-white hover:bg-accent-dark"
+                className="btn relative min-h-[56px] w-full bg-accent text-base font-semibold text-canvas hover:bg-accent-dark"
               >
                 <Mic size={21} />
                 Record Visit Note

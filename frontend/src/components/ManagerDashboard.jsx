@@ -73,7 +73,7 @@ export default function ManagerDashboard({ visits, loading, selectedId, newId, o
               placeholder="Search client or summary"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              className="h-11 w-full rounded-full border border-line bg-white pl-10 pr-3 text-base placeholder:text-muted sm:text-sm"
+              className="h-11 w-full rounded-full border border-line bg-canvas pl-10 pr-3 text-base placeholder:text-muted sm:text-sm"
             />
           </div>
           <div role="group" aria-label="Filter visits" className="flex flex-wrap gap-1">
@@ -85,7 +85,7 @@ export default function ManagerDashboard({ visits, loading, selectedId, newId, o
                 onClick={() => setFilter(label)}
                 className={`min-h-9 whitespace-nowrap rounded-full px-3.5 text-sm font-medium transition-colors ${
                   filter === label
-                    ? 'bg-accent text-white'
+                    ? 'bg-accent text-canvas'
                     : 'text-muted hover:bg-canvas hover:text-ink'
                 }`}
               >

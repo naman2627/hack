@@ -6,6 +6,10 @@
 @tailwind utilities;
 
 @layer base {
+  :root {
+    color-scheme: dark;
+  }
+
   body {
     @apply bg-canvas font-sans text-[15px] leading-normal text-ink antialiased;
   }
@@ -20,7 +24,7 @@
   input,
   textarea,
   summary {
-    @apply outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2;
+    @apply outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas;
   }
 }
 
@@ -38,7 +42,7 @@
   }
 
   .btn-quiet {
-    @apply btn border border-line bg-paper text-ink hover:bg-canvas;
+    @apply btn border border-line bg-paper text-ink hover:bg-line;
   }
 }
 
@@ -56,7 +60,7 @@
   animation: popup-in 0.42s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 .popup::backdrop {
-  background: rgb(22 33 43 / 0.45);
+  background: rgb(0 0 0 / 0.72);
   backdrop-filter: blur(4px);
   animation: fade-in 0.2s ease-out;
 }

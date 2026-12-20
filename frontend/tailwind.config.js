@@ -4,16 +4,16 @@ export default {
   theme: {
     extend: {
       colors: {
-        // Neutral greys plus one accent. Change accent to recolour the app.
-        canvas: '#F5F7F9',
-        paper: '#FFFFFF',
-        ink: '#16212B',
-        muted: '#55636F',
-        line: '#E1E6EB',
-        accent: { DEFAULT: '#2A5D82', dark: '#1C3D54' },
-        success: '#1F7A5A',
-        warning: '#A8681C',
-        danger: '#BF3F38',
+        // Black theme. Filled accent surfaces carry canvas-coloured text.
+        canvas: '#0A0A0A',
+        paper: '#151515',
+        ink: '#F4F4F4',
+        muted: '#A3A3A3',
+        line: '#2C2C2C',
+        accent: { DEFAULT: '#F4F4F4', dark: '#D0D0D0' },
+        success: '#4CC38A',
+        warning: '#E3A84B',
+        danger: '#F2736B',
       },
       fontFamily: {
         sans: ['"Inter Variable"', 'system-ui', 'sans-serif'],
@@ -21,7 +21,7 @@ export default {
       },
       keyframes: {
         arrive: {
-          '0%, 40%': { backgroundColor: 'rgb(42 93 130 / 0.14)' },
+          '0%, 40%': { backgroundColor: 'rgb(255 255 255 / 0.16)' },
           '100%': { backgroundColor: 'transparent' },
         },
         rise: { from: { opacity: 0, transform: 'translateY(14px)' } },

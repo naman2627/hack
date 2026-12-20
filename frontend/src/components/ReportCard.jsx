@@ -88,10 +88,10 @@ export default function ReportCard({ visit, draft, onDraftChange, done, onDoneCh
                         className="peer sr-only"
                       />
                       <span
-                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-focus-visible:ring-offset-2 ${
+                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-paper ${
                           checked
-                            ? 'border-accent bg-accent text-white'
-                            : 'border-muted bg-white'
+                            ? 'border-accent bg-accent text-canvas'
+                            : 'border-muted bg-canvas'
                         }`}
                       >
                         {checked && <Check size={14} strokeWidth={3} className="animate-pop" />}
