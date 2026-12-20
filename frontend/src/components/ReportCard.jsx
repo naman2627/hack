@@ -26,7 +26,12 @@ export default function ReportCard({ visit, draft, onDraftChange, done, onDoneCh
           <div className="min-w-0">
             <h2 className="text-xl font-bold leading-tight tracking-tight">{visit.client_name}</h2>
             <p className="mt-0.5 text-sm text-muted">
-              {visit.timestamp ? `Visited at ${visit.timestamp}` : 'Visit time not recorded'}
+              {/* Fix 8: no invented times for server-loaded visits. */}
+              {visit.timestamp
+                ? `Visited at ${visit.timestamp}`
+                : visit.follow_up_date
+                  ? `Follow-up ${formatDate(visit.follow_up_date)}`
+                  : 'Visit time not recorded'}
             </p>
           </div>
         </div>

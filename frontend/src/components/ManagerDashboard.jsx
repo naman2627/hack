@@ -1,8 +1,16 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { CalendarClock, Search, TriangleAlert } from 'lucide-react'
+import { getDueToday } from '../api'
 import { formatDate, formatINR } from '../format'
 import Avatar from './Avatar'
 import SentimentBadge from './SentimentBadge'
+
+/** Fix 8: clock time for this session's visits, follow-up date for the rest. */
+function visitWhen(visit) {
+  if (visit.timestamp) return visit.timestamp
+  if (visit.follow_up_date) return `Follow-up ${formatDate(visit.follow_up_date)}`
+  return 'Time not recorded'
+}
 
 const FILTERS = [
   { label: 'All', test: () => true },
@@ -14,7 +22,22 @@ export default function ManagerDashboard({ visits, loading, selectedId, newId, o
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState('All')
 
-  const dueToday = visits.filter((v) => v.is_due_today)
+  // Fix 9: GET /api/visits/due-today is the server's own answer and accounts
+  // for the IST date. The client-side filter stays as the fallback.
+  const localDueToday = visits.filter((v) => v.is_due_today)
+  const [serverDueToday, setServerDueToday] = useState(null)
+
+  useEffect(() => {
+    let cancelled = false
+    getDueToday()
+      .then((rows) => !cancelled && setServerDueToday(rows))
+      .catch(() => !cancelled && setServerDueToday(null))
+    return () => {
+      cancelled = true
+    }
+  }, [visits])
+
+  const dueToday = serverDueToday ?? localDueToday
 
   const needle = query.trim().toLowerCase()
   const { test } = FILTERS.find((f) => f.label === filter)
@@ -185,7 +208,9 @@ function Row({ visit, index, selected, isNew, onSelect }) {
             >
               {visit.client_name}
             </button>
-            <p className="text-sm text-muted">{visit.timestamp ?? 'Time not recorded'}</p>
+            {/* Fix 8: server-loaded visits carry no clock time, so show the
+                follow-up date rather than "Time not recorded" on every row. */}
+            <p className="text-sm text-muted">{visitWhen(visit)}</p>
           </div>
         </div>
         <p className="mt-2 text-sm leading-snug text-muted xl:hidden">{visit.visit_summary}</p>

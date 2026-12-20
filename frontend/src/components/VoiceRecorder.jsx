@@ -4,6 +4,11 @@ import { formatTimer } from '../format'
 import Waves from './Waves'
 
 const BAR_COUNT = 44
+// Fix 5: hard cap on a single note. Long clips blow past Sarvam's sync endpoint
+// and make the upload slow enough to time out, so stop recording ourselves.
+const MAX_RECORDING_SECONDS = 90
+// Start showing the countdown once this little time is left.
+const WARN_REMAINING_SECONDS = 15
 const AUDIO_EXTENSIONS = /\.(mp3|wav|webm|m4a|mp4|ogg)$/i
 
 const MIC_ERRORS = {
@@ -112,10 +117,12 @@ export default function VoiceRecorder({ busy, onAudio, onSample }) {
 
       const startedAt = Date.now()
       const session = { stream, recorder, audioContext }
-      session.timer = setInterval(
-        () => setSeconds(Math.floor((Date.now() - startedAt) / 1000)),
-        250
-      )
+      session.timer = setInterval(() => {
+        const elapsed = Math.floor((Date.now() - startedAt) / 1000)
+        setSeconds(elapsed)
+        // Fix 5: hard auto-stop at the cap.
+        if (elapsed >= MAX_RECORDING_SECONDS) stop()
+      }, 250)
       sessionRef.current = session
       recorder.start()
       drawLevels(session, analyser)
@@ -180,6 +187,12 @@ export default function VoiceRecorder({ busy, onAudio, onSample }) {
               <span aria-hidden="true" className="h-3.5 w-3.5 animate-blink rounded-full bg-danger" />
               {formatTimer(seconds)}
             </p>
+            {/* Fix 5: warn before the auto-stop rather than cutting off silently. */}
+            {MAX_RECORDING_SECONDS - seconds <= WARN_REMAINING_SECONDS && (
+              <p role="status" className="mt-2 text-sm font-medium text-danger">
+                {Math.max(MAX_RECORDING_SECONDS - seconds, 0)}s left - recording stops automatically
+              </p>
+            )}
             <div
               ref={barsRef}
               aria-hidden="true"

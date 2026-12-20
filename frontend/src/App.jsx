@@ -94,7 +94,9 @@ export default function App() {
       try {
         const visit = await processAudio(blob, filename)
         // The backend may have come back, or restarted with different keys.
-        const mode = await getMode().catch(() => status)
+        // Fix 6: this runs right after an upload that may have taken 90s on a
+        // cold-started host, so give it room rather than the default timeout.
+        const mode = await getMode(60000).catch(() => status)
         if (status === 'offline') connect()
         else setStatus(mode)
         return { ...visit, is_canned: mode === 'mock' }

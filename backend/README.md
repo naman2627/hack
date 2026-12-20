@@ -2,6 +2,13 @@
 
 ```bash
 cd backend
+python -m venv .venv
+
+# macOS / Linux
+source .venv/bin/activate
+# Windows
+.venv\Scripts\activate
+
 pip install -r requirements.txt
 python -m uvicorn main:app --reload --port 8000
 ```

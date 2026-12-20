@@ -12,7 +12,11 @@ const BASE = import.meta.env.VITE_API_BASE || 'http://localhost:8000'
 /** The backend could not be reached at all, as opposed to returning an error. */
 export class OfflineError extends Error {}
 
-async function request(path, options = {}, timeoutMs = 4000) {
+// Fix 6: a cold-started free-tier host can take ~60s to spin up. At 4s every
+// call on page load failed and the app latched to "offline".
+const DEFAULT_TIMEOUT_MS = 20000
+
+async function request(path, options = {}, timeoutMs = DEFAULT_TIMEOUT_MS) {
   let res
   try {
     res = await fetch(`${BASE}${path}`, { ...options, signal: AbortSignal.timeout(timeoutMs) })
@@ -46,6 +50,28 @@ function dateFromText(text) {
   return toDateKey(date)
 }
 
+/**
+ * Fix 7, Option A: the contract is frozen, so sentiment and risk_alert are
+ * derived here from data it already carries rather than added to the backend.
+ *
+ *   risk_alert  - set when a promise mentions pending/udhaar/baki/overdue dues.
+ *   sentiment   - "At-Risk" when there are pending dues or a payment due today,
+ *                 "Positive" when there is an order and no dues,
+ *                 "Neutral"  otherwise.
+ *
+ * One rule, one place: both the live and the offline path read it.
+ */
+export function assessVisit({ promises = [], orderItems = null, isDueToday = false }) {
+  const dues = promises.find((p) => /\b(pending|udhaar|udhar|baa?ki|overdue|outstanding)\b/i.test(p))
+  const risk_alert = dues ? dues : null
+
+  let sentiment = 'Neutral'
+  if (dues || isDueToday) sentiment = 'At-Risk'
+  else if (orderItems) sentiment = 'Positive'
+
+  return { risk_alert, sentiment }
+}
+
 /** CONTRACT.md shape -> VoiceCRM shape. Fields the backend lacks stay empty. */
 function fromContract(v) {
   const promises = v.promises ?? []
@@ -69,7 +95,11 @@ function fromContract(v) {
 
   return {
     id: v.id,
-    timestamp: v.timestamp,
+    // Fix 8: `timestamp` is not a contract field, so server-loaded visits have
+    // no clock time. Rather than render "Time not recorded" on every one, carry
+    // the follow-up date and let the UI show that instead. No invented times.
+    timestamp: v.timestamp ?? null,
+    follow_up_date: v.follow_up_date ?? null,
     client_name: v.shop_name,
     visit_summary: [v.order_summary, ...promises].filter(Boolean).join('; '),
     discussed: v.products_discussed,
@@ -80,8 +110,7 @@ function fromContract(v) {
     },
     next_steps: nextSteps,
     missing_info: missing,
-    risk_alert: null,
-    sentiment: null,
+    ...assessVisit({ promises, orderItems, isDueToday: v.is_due_today }),
     is_due_today: v.is_due_today,
     whatsapp_draft: v.whatsapp_draft,
   }
@@ -93,6 +122,7 @@ export function toVisit(raw) {
   return {
     id: String(v.id),
     timestamp: v.timestamp ?? null,
+    follow_up_date: v.follow_up_date ?? null,
     client_name: v.client_name || 'Unknown shop',
     visit_summary: v.visit_summary || 'No order or payment discussed.',
     discussed: v.discussed ?? [],
@@ -110,15 +140,27 @@ export function toVisit(raw) {
   }
 }
 
-/** GET /api/health: 'live', or 'mock' when recordings get a canned transcript. */
-export async function getMode() {
-  const health = await request('/api/health')
+/**
+ * GET /api/health: 'live', or 'mock' when recordings get a canned transcript.
+ * Fix 6: callers that run straight after a long upload pass a longer timeout.
+ */
+export async function getMode(timeoutMs = DEFAULT_TIMEOUT_MS) {
+  const health = await request('/api/health', {}, timeoutMs)
   return health.stt === 'mock' ? 'mock' : 'live'
 }
 
 /** GET /api/visits. The backend already sends newest first. */
 export async function getVisits() {
   const data = await request('/api/visits')
+  return data.map(toVisit)
+}
+
+/**
+ * Fix 9: GET /api/visits/due-today, the server's own view of what is due.
+ * ManagerDashboard prefers this and falls back to its client-side filter.
+ */
+export async function getDueToday() {
+  const data = await request('/api/visits/due-today')
   return data.map(toVisit)
 }
 

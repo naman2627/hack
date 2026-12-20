@@ -37,6 +37,19 @@ OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "").strip()
 # "openai" or "sarvam" picks which is tried first; "mock" forces mock STT.
 STT_PROVIDER = os.getenv("STT_PROVIDER", "").strip().lower()
 
+# Fix 2: the old v2 model id is retired. Current values are "saaras:v4"
+# (default, recommended) and "saaras:v3" (legacy).
+SARVAM_MODEL = os.getenv("SARVAM_MODEL", "").strip() or "saaras:v4"
+# Fix 3: this is a Hinglish product, so let Sarvam auto-detect rather than
+# forcing Hindi. "unknown" is Sarvam's documented auto-detect value.
+SARVAM_LANGUAGE_CODE = os.getenv("SARVAM_LANGUAGE_CODE", "").strip() or "unknown"
+# Fix 5: Sarvam's sync REST endpoint is documented for clips under 30s; longer
+# audio belongs on their Batch API. Judge by byte size rather than decoding.
+try:
+    SARVAM_MAX_BYTES = int(os.getenv("SARVAM_MAX_BYTES", "") or 600000)
+except ValueError:
+    SARVAM_MAX_BYTES = 600000
+
 SARVAM_STT_URL = "https://api.sarvam.ai/speech-to-text"
 OPENAI_STT_URL = "https://api.openai.com/v1/audio/transcriptions"
 OPENAI_CHAT_URL = "https://api.openai.com/v1/chat/completions"
@@ -84,6 +97,23 @@ class TranscriptionError(Exception):
     """Every configured speech-to-text provider failed."""
 
 
+# Fix 4: Safari and every iOS browser hand us .mp4/.m4a, not .webm. Sending the
+# wrong Content-Type makes providers reject otherwise valid audio.
+AUDIO_MIME_TYPES = {
+    ".webm": "audio/webm",
+    ".mp4": "audio/mp4",
+    ".m4a": "audio/mp4",
+    ".mp3": "audio/mpeg",
+    ".wav": "audio/wav",
+    ".ogg": "audio/ogg",
+}
+
+
+def audio_mime_type(filename: str) -> str:
+    """MIME type for an audio filename, by extension."""
+    return AUDIO_MIME_TYPES.get(Path(filename or "").suffix.lower(), "application/octet-stream")
+
+
 def transcribe(audio_bytes: bytes, filename: str) -> str:
     """Transcribe Hinglish audio, trying each configured provider in turn.
 
@@ -96,7 +126,14 @@ def transcribe(audio_bytes: bytes, filename: str) -> str:
 
     providers = []
     if SARVAM_API_KEY:
-        providers.append(_try_sarvam)
+        # Fix 5: oversized clips exceed Sarvam's sync endpoint; go straight to Whisper.
+        if len(audio_bytes) > SARVAM_MAX_BYTES:
+            logger.info(
+                "Audio is %d bytes (> SARVAM_MAX_BYTES=%d); skipping Sarvam.",
+                len(audio_bytes), SARVAM_MAX_BYTES,
+            )
+        else:
+            providers.append(_try_sarvam)
     if OPENAI_API_KEY:
         providers.append(_try_whisper)
     if STT_PROVIDER == "openai":
@@ -120,8 +157,8 @@ def _try_sarvam(audio_bytes: bytes, filename: str) -> Optional[str]:
         resp = requests.post(
             SARVAM_STT_URL,
             headers={"api-subscription-key": SARVAM_API_KEY},
-            files={"file": (filename, audio_bytes, "audio/webm")},
-            data={"model": "saarika:v2", "language_code": "hi-IN"},
+            files={"file": (filename, audio_bytes, audio_mime_type(filename))},
+            data={"model": SARVAM_MODEL, "language_code": SARVAM_LANGUAGE_CODE},
             timeout=HTTP_TIMEOUT,
         )
         resp.raise_for_status()
@@ -136,7 +173,7 @@ def _try_whisper(audio_bytes: bytes, filename: str) -> Optional[str]:
         resp = requests.post(
             OPENAI_STT_URL,
             headers={"Authorization": f"Bearer {OPENAI_API_KEY}"},
-            files={"file": (filename, audio_bytes, "audio/webm")},
+            files={"file": (filename, audio_bytes, audio_mime_type(filename))},
             data={"model": "whisper-1"},
             timeout=HTTP_TIMEOUT,
         )

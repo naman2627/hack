@@ -7,9 +7,10 @@ Zero environment variables required.
 from __future__ import annotations
 
 import json
+from contextlib import asynccontextmanager
 from datetime import timedelta
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, AsyncIterator, Dict, List
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
@@ -29,7 +30,28 @@ from extractor import (
     transcribe,
 )
 
-app = FastAPI(title="VoiceBeat API", version="1.0.0")
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    load_samples()
+    yield
+
+
+app = FastAPI(title="VoiceBeat API", version="1.0.0", lifespan=lifespan)
+
+
+# Fix 1: ServerErrorMiddleware wraps OUTSIDE CORSMiddleware, so an unhandled
+# exception escapes before CORS headers are attached and the browser reports a
+# CORS failure rather than our JSON body. Catching here, inside the CORS layer,
+# keeps the error shape AND the headers.
+@app.middleware("http")
+async def catch_unhandled(request: Request, call_next):
+    try:
+        return await call_next(request)
+    except TranscriptionError as exc:
+        return error_response(500, "INTERNAL_ERROR", str(exc))
+    except Exception as exc:  # noqa: BLE001 - deliberate catch-all
+        return error_response(500, "INTERNAL_ERROR", f"{type(exc).__name__}: {exc}")
+
 
 app.add_middleware(
     CORSMiddleware,
@@ -100,17 +122,26 @@ def next_id() -> str:
     return f"visit_{len(VISITS) + 1:02d}"
 
 
-@app.on_event("startup")
+# Fix 10: the JSON files own the transcripts and text; the dates are rewritten
+# relative to today so the "due today" alert is correct whenever this is run.
+SEED_OFFSET_DAYS = {0: 5, 1: 0}  # sample 1 -> today + 5, sample 2 -> today
+
+
 def load_samples() -> None:
     VISITS.clear()
     SAMPLES.clear()
 
-    for path in sorted(SAMPLES_DIR.glob("*.json")):
+    today = today_ist()
+    for i, path in enumerate(sorted(SAMPLES_DIR.glob("*.json"))):
         data: Dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
-        VISITS.append(Visit(**data))
+        visit = Visit(**data)
+        offset = SEED_OFFSET_DAYS.get(i)
+        if offset is not None:
+            visit.follow_up_date = (today + timedelta(days=offset)).isoformat()
+        VISITS.append(stamp(visit))
 
     for i, visit in enumerate(VISITS[:2], start=1):
-        kind = "follow-up due" if visit.follow_up_date <= today_ist().isoformat() else "good visit"
+        kind = "follow-up due" if visit.is_due_today else "good visit"
         SAMPLES.append(
             Sample(
                 id=f"sample_{i:02d}",
@@ -148,6 +179,8 @@ async def validation_error(_: Request, exc: RequestValidationError) -> JSONRespo
     return error_response(422, "VALIDATION_ERROR", str(exc.errors()[:1]))
 
 
+# Kept as a backstop for anything raised outside the middleware stack. The
+# middleware above is what actually serves 500s to browsers, with CORS headers.
 @app.exception_handler(Exception)
 async def unhandled_error(_: Request, exc: Exception) -> JSONResponse:
     return error_response(500, "INTERNAL_ERROR", f"{type(exc).__name__}: {exc}")
