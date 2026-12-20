@@ -42,21 +42,18 @@ export default function ManagerDashboard({ visits, loading, selectedId, newId, o
           label="Total Visits Today"
           value={visits.length}
           icon={Store}
-          tone="bg-brand-900 text-white"
         />
         <Kpi
           label="Total Payment Promises"
           value={promisedTotal}
           format={formatINR}
           icon={IndianRupee}
-          tone="bg-brand-700 text-white"
           className="order-first col-span-2 sm:order-none sm:col-span-1"
         />
         <Kpi
           label="Active Risk Alerts"
           value={riskCount}
           icon={ShieldAlert}
-          tone="bg-brand-300 text-ink"
         />
       </dl>
 
@@ -185,21 +182,16 @@ function DueToday({ visits, onSelect }) {
   )
 }
 
-function Kpi({ label, value, icon: Icon, tone, format = String, className = '' }) {
+function Kpi({ label, value, icon: Icon, format = String, className = '' }) {
   const counted = useCountUp(value)
 
   return (
-    <div
-      className={`flex flex-col items-center rounded-2xl px-3 py-5 text-center transition duration-300 hover:-translate-y-1 ${tone} ${className}`}
-    >
-      <span
-        aria-hidden="true"
-        className="flex h-12 w-12 items-center justify-center rounded-full bg-white/20"
-      >
-        <Icon size={23} strokeWidth={1.75} />
-      </span>
-      <dt className="order-last mt-1.5 text-sm font-medium leading-snug">{label}</dt>
-      <dd className="mt-3 font-display text-3xl font-bold leading-none tracking-tight tabular-nums">
+    <div className={`card flex flex-col px-5 py-4 ${className}`}>
+      <dt className="flex items-center gap-2 text-sm font-medium text-muted">
+        <Icon size={17} strokeWidth={1.75} className="shrink-0 text-accent" />
+        {label}
+      </dt>
+      <dd className="mt-2 font-display text-3xl font-bold leading-none tracking-tight tabular-nums">
         {format(counted)}
       </dd>
     </div>
@@ -214,7 +206,7 @@ function Row({ visit, index, selected, isNew, onSelect }) {
       onClick={onSelect}
       style={isNew ? undefined : { animationDelay: `${Math.min(index, 8) * 50}ms` }}
       className={`cursor-pointer align-top transition-colors ${
-        selected ? 'bg-brand-200/25' : 'hover:bg-canvas'
+        selected ? 'bg-accent/5' : 'hover:bg-canvas'
       } ${isNew ? 'animate-arrive' : 'animate-rise'}`}
     >
       <td className="py-3.5 pl-4 pr-3 sm:pl-5 xl:w-[23%]">

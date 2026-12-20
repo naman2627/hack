@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Check, Send, TriangleAlert, X } from 'lucide-react'
 import { formatDate, formatINR } from '../format'
 
-const BURST_COLORS = ['bg-white', 'bg-brand-200', 'bg-brand-500']
+const BURST_COLORS = ['bg-accent', 'bg-accent/50', 'bg-line']
 
 /**
  * Follows one voice note from start to finish in a single dialog.
@@ -49,21 +49,19 @@ export default function NotePopup({ popup, onClose, onView, onRetry, onSample })
       }`}
     >
       <div
-        className={`relative flex h-32 items-center justify-center overflow-hidden transition-colors duration-300 ${
-          kind === 'error' ? 'bg-danger' : 'bg-brand-700'
-        }`}
+        className="relative flex h-32 items-end justify-center overflow-hidden"
       >
         {kind === 'busy' && <SoundBars />}
         {kind === 'ready' && (
           <>
             <Burst />
-            <span className="relative flex h-16 w-16 animate-pop items-center justify-center rounded-full bg-white text-accent">
+            <span className="relative flex h-16 w-16 animate-pop items-center justify-center rounded-full bg-accent text-white">
               <Check size={34} strokeWidth={3} className="draw-check" />
             </span>
           </>
         )}
         {kind === 'error' && (
-          <span className="flex h-16 w-16 animate-pop items-center justify-center rounded-full bg-white text-danger">
+          <span className="flex h-16 w-16 animate-pop items-center justify-center rounded-full bg-danger text-white">
             <TriangleAlert size={30} className="animate-shake" />
           </span>
         )}
@@ -71,7 +69,7 @@ export default function NotePopup({ popup, onClose, onView, onRetry, onSample })
           type="button"
           onClick={() => close()}
           aria-label="Close"
-          className="absolute right-2.5 top-2.5 flex h-9 w-9 items-center justify-center rounded-full text-white/80 transition-colors hover:bg-white/15 hover:text-white"
+          className="absolute right-2.5 top-2.5 flex h-9 w-9 items-center justify-center rounded-full text-muted transition-colors hover:bg-canvas hover:text-ink"
         >
           <X size={18} />
         </button>
@@ -135,7 +133,7 @@ function Ready({ visit, onView }) {
       </div>
 
       {visit.is_canned && (
-        <p className="mt-4 rounded-2xl bg-warning/15 px-3 py-2.5 text-sm">
+        <p className="mt-4 rounded-2xl border border-line bg-canvas px-3 py-2.5 text-sm">
           Sample report: the backend has no speech key, so your audio was not transcribed.
         </p>
       )}
@@ -190,7 +188,7 @@ function SoundBars() {
         <span
           key={i}
           style={{ animationDelay: `${(i * 270) % 1000}ms`, animationDuration: '0.9s' }}
-          className="h-full w-1.5 animate-bar rounded-full bg-white"
+          className="h-full w-1.5 animate-bar rounded-full bg-accent"
         />
       ))}
     </div>

@@ -57,7 +57,7 @@ export default function ReportCard({ visit, draft, onDraftChange, done, onDoneCh
 
         <section>
           <h3 className="section-title">What Was Promised</h3>
-          <dl className="mt-3 grid grid-cols-3 gap-2 rounded-2xl bg-brand-700 px-3 py-5 text-center text-white">
+          <dl className="mt-3 grid grid-cols-3 gap-2 rounded-2xl border border-line px-3 py-5 text-center">
             <Promised icon={Package} label="Order" value={order_items} />
             <Promised
               icon={IndianRupee}
@@ -124,7 +124,7 @@ export default function ReportCard({ visit, draft, onDraftChange, done, onDoneCh
               {visit.missing_info.map((item) => (
                 <li
                   key={item}
-                  className="flex items-center gap-1.5 rounded-full bg-warning/15 px-2.5 py-1 text-sm leading-snug"
+                  className="flex items-center gap-1.5 rounded-full border border-line px-2.5 py-1 text-sm leading-snug"
                 >
                   <TriangleAlert size={14} className="shrink-0 text-warning" />
                   {item}
@@ -145,14 +145,14 @@ function Promised({ icon: Icon, label, value }) {
     <div className="flex min-w-0 flex-col items-center">
       <span
         aria-hidden="true"
-        className="flex h-11 w-11 items-center justify-center rounded-full border border-brand-50/60 text-brand-50"
+        className="flex h-11 w-11 items-center justify-center rounded-full bg-accent/10 text-accent"
       >
         <Icon size={20} strokeWidth={1.5} />
       </span>
-      <dt className="mt-2 text-[13px] text-brand-50">{label}</dt>
+      <dt className="mt-2 text-[13px] text-muted">{label}</dt>
       <dd
         className={`mt-0.5 max-w-full break-words text-sm leading-snug ${
-          value ? 'font-semibold' : 'text-white/85'
+          value ? 'font-semibold' : 'text-muted'
         }`}
       >
         {value ?? 'Not mentioned'}

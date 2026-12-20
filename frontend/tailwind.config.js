@@ -4,24 +4,14 @@ export default {
   theme: {
     extend: {
       colors: {
-        // The theme. Change these seven shades to recolour the app.
-        brand: {
-          900: '#0C202C',
-          800: '#1C3D54',
-          700: '#2A5D82',
-          500: '#3F84B3',
-          300: '#69AED6',
-          200: '#A5D2EA',
-          50: '#E3F1F9',
-        },
-        paper: '#FBFDFF',
-        canvas: '#EEF6FB',
-        ink: '#0C202C',
-        muted: '#4C6373',
-        line: '#CDE1EE',
+        // Neutral greys plus one accent. Change accent to recolour the app.
+        canvas: '#F5F7F9',
+        paper: '#FFFFFF',
+        ink: '#16212B',
+        muted: '#55636F',
+        line: '#E1E6EB',
         accent: { DEFAULT: '#2A5D82', dark: '#1C3D54' },
-        // Meaning, not theme: green for WhatsApp and positive, warm for warnings.
-        success: { DEFAULT: '#1F7A5A', dark: '#185F46' },
+        success: '#1F7A5A',
         warning: '#A8681C',
         danger: '#BF3F38',
       },
@@ -31,7 +21,7 @@ export default {
       },
       keyframes: {
         arrive: {
-          '0%, 40%': { backgroundColor: 'rgb(165 210 234 / 0.7)' },
+          '0%, 40%': { backgroundColor: 'rgb(42 93 130 / 0.14)' },
           '100%': { backgroundColor: 'transparent' },
         },
         rise: { from: { opacity: 0, transform: 'translateY(14px)' } },
