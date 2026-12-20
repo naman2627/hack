@@ -35,6 +35,7 @@ export default function App({ email, onLogOut }) {
   const [toasts, setToasts] = useState([])
   const toastId = useRef(0)
   const reportRef = useRef(null)
+  const listScroll = useRef(0)
   const saving = useRef(Promise.resolve())
 
   const notify = (text, isError = false) =>
@@ -65,10 +66,13 @@ export default function App({ email, onLogOut }) {
     return () => window.removeEventListener('focus', connect)
   }, [status, connect])
 
+  const scrollStyle = () =>
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+
   function revealReport() {
-    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    listScroll.current = window.scrollY
     requestAnimationFrame(() =>
-      reportRef.current?.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' })
+      reportRef.current?.scrollIntoView({ block: 'start', behavior: scrollStyle() })
     )
   }
 
@@ -188,7 +192,7 @@ export default function App({ email, onLogOut }) {
   )
 
   const report = (
-    <div ref={reportRef} className="scroll-mt-32 lg:scroll-mt-24">
+    <div ref={reportRef} className="scroll-mt-32 sm:scroll-mt-24">
       <ReportCard
         key={selected?.id}
         visit={selected}
@@ -199,6 +203,11 @@ export default function App({ email, onLogOut }) {
         onDoneChange={changeDone}
         onClear={changeCleared}
         onCopied={() => notify('Message copied')}
+        onBack={
+          view === 'rep'
+            ? undefined
+            : () => window.scrollTo({ top: listScroll.current, behavior: scrollStyle() })
+        }
       />
     </div>
   )

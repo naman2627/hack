@@ -36,7 +36,7 @@ export default function Login() {
   }
 
   return (
-    <main className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden px-4 py-10">
+    <main className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden px-4 py-10">
       <Waves className="absolute inset-x-0 top-1/2 h-72 w-full -translate-y-1/2 opacity-50" />
 
       <div className="relative mb-8 flex animate-rise items-center gap-3">
@@ -100,7 +100,7 @@ export default function Login() {
                     type="button"
                     onClick={() => setVisible(!visible)}
                     aria-label={visible ? 'Hide password' : 'Show password'}
-                    className="absolute right-1.5 top-1.5 flex h-9 w-9 items-center justify-center rounded-full text-muted transition-colors hover:text-ink"
+                    className="absolute right-0.5 top-0.5 flex h-11 w-11 items-center justify-center rounded-full text-muted transition-colors hover:text-ink"
                   >
                     {visible ? <EyeOff size={18} /> : <Eye size={18} />}
                   </button>
@@ -127,12 +127,12 @@ export default function Login() {
               </button>
             </form>
 
-            <p className="mt-5 text-center text-sm text-muted">
+            <p className="mt-3 text-center text-sm text-muted">
               {isNew ? 'Already have an account?' : 'New to VoiceCRM?'}{' '}
               <button
                 type="button"
                 onClick={() => switchTo(!isNew)}
-                className="rounded font-semibold text-accent hover:text-accent-dark"
+                className="min-h-11 rounded px-1 font-semibold text-accent hover:text-accent-dark"
               >
                 {isNew ? 'Log in' : 'Create an account'}
               </button>

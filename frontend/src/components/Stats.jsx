@@ -20,9 +20,9 @@ export default function Stats({ visits, stacked }) {
         stacked ? 'lg:grid-rows-[1fr_auto]' : 'lg:grid-cols-4'
       }`}
     >
-      <div className="col-span-2 flex min-w-0 flex-col rounded-3xl bg-[#A5D2EA] p-6 text-canvas">
+      <div className="col-span-2 flex min-w-0 flex-col rounded-3xl bg-[#A5D2EA] p-5 sm:p-6 text-canvas">
         <dt className="font-medium">Total Payment Promises</dt>
-        <dd className="mt-1 font-display text-5xl font-bold leading-tight tracking-tight tabular-nums">
+        <dd className="mt-1 font-display text-[clamp(1.75rem,10vw,3rem)] font-bold leading-tight tracking-tight tabular-nums">
           {formatINR(total)}
         </dd>
         <dd className="mt-auto pt-5">

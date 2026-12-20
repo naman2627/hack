@@ -33,14 +33,14 @@ export default function Payments({ visits, onSelect, onClear }) {
           <IndianRupee size={17} className="text-accent" />
           Payments
         </h2>
-        <div role="group" aria-label="Payment status" className="flex flex-wrap gap-1">
+        <div role="group" aria-label="Payment status" className="flex w-full gap-1 sm:w-auto">
           {Object.keys(EMPTY).map((status) => (
             <button
               key={status}
               type="button"
               aria-pressed={tab === status}
               onClick={() => setTab(status)}
-              className={`min-h-9 rounded-full px-3 text-sm font-medium transition-colors ${
+              className={`min-h-10 flex-1 whitespace-nowrap rounded-full px-1 text-sm font-medium transition-colors sm:px-3 lg:min-h-9 ${
                 tab === status ? 'bg-accent text-canvas' : 'text-muted hover:bg-canvas hover:text-ink'
               }`}
             >
@@ -53,7 +53,7 @@ export default function Payments({ visits, onSelect, onClear }) {
       {shown.length === 0 ? (
         <p className="px-4 py-4 text-sm text-muted sm:px-5">{EMPTY[tab]}</p>
       ) : (
-        <ul className="max-h-80 divide-y divide-line overflow-y-auto">
+        <ul className="divide-y divide-line lg:max-h-80 lg:overflow-y-auto">
           {shown.map((v) => (
             <li key={v.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 sm:px-5">
               <button
@@ -63,13 +63,13 @@ export default function Payments({ visits, onSelect, onClear }) {
               >
                 <Avatar name={v.client_name} className="h-10 w-10 text-sm" />
                 <span className="min-w-0">
-                  <span className="block truncate font-semibold">{v.client_name}</span>
+                  <span className="block break-words font-semibold leading-snug sm:truncate">{v.client_name}</span>
                   <span className={`block text-sm ${tab === 'Overdue' ? 'text-danger' : 'text-muted'}`}>
                     {when(v)}
                   </span>
                 </span>
               </button>
-              <span className="ml-[52px] mr-auto font-semibold tabular-nums sm:mx-0">
+              <span className="mr-auto font-semibold tabular-nums min-[360px]:ml-[52px] sm:mx-0">
                 {v.promised.payment_amount !== null ? (
                   formatINR(v.promised.payment_amount)
                 ) : (
@@ -91,7 +91,7 @@ function when({ payment_status, payment_cleared_on, promised }) {
 }
 
 /** "Mark Cleared", or "Undo" once it is. */
-export function ClearButton({ visit, onClear, className = '' }) {
+export function ClearButton({ visit, onClear }) {
   const cleared = visit.payment_status === 'Cleared'
   const Icon = cleared ? Undo2 : Check
   return (
@@ -99,7 +99,7 @@ export function ClearButton({ visit, onClear, className = '' }) {
       type="button"
       onClick={() => onClear(visit, !cleared)}
       aria-label={`${cleared ? 'Undo cleared payment' : 'Mark payment cleared'}: ${visit.client_name}`}
-      className={`btn-quiet min-h-9 px-3.5 ${className}`}
+      className="btn-quiet min-h-10 shrink-0 whitespace-nowrap px-3.5 lg:min-h-9"
     >
       <Icon size={16} className={cleared ? '' : 'text-success'} />
       {cleared ? 'Undo' : 'Mark Cleared'}

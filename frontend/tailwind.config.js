@@ -1,6 +1,8 @@
 /** @type {import('tailwindcss').Config} */
 export default {
   content: ['./index.html', './src/**/*.{js,jsx}'],
+  // Touch screens keep a hover colour stuck on after a tap.
+  future: { hoverOnlyWhenSupported: true },
   theme: {
     extend: {
       colors: {

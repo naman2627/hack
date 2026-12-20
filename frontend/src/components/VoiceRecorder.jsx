@@ -177,7 +177,7 @@ export default function VoiceRecorder({ busy, onAudio, onSample }) {
             </p>
           </div>
         ) : recording ? (
-          <div className="flex w-full max-w-lg flex-col items-center">
+          <div className="flex w-full max-w-lg flex-col items-center py-5">
             <p
               className="flex animate-pop items-center gap-3 font-display text-5xl font-bold tabular-nums tracking-tight"
               role="timer"

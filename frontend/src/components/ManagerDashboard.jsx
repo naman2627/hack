@@ -46,7 +46,7 @@ export default function ManagerDashboard({ visits, loading, selectedId, newId, o
 
       <div className="card mt-4 animate-rise overflow-hidden [animation-delay:200ms]">
         <div className="flex flex-wrap items-center gap-3 border-b border-line p-3 sm:p-4">
-          <div className="relative min-w-[220px] flex-1">
+          <div className="relative w-full sm:w-auto sm:min-w-[220px] sm:flex-1">
             <Search
               size={17}
               className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted"
@@ -58,17 +58,17 @@ export default function ManagerDashboard({ visits, loading, selectedId, newId, o
               placeholder="Search client or summary"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              className="h-11 w-full rounded-full border border-line bg-canvas pl-10 pr-3 text-base placeholder:text-muted sm:text-sm"
+              className="h-11 w-full rounded-full border border-line bg-canvas pl-10 pr-3 text-base placeholder:text-muted lg:text-sm"
             />
           </div>
-          <div role="group" aria-label="Filter visits" className="flex flex-wrap gap-1">
+          <div role="group" aria-label="Filter visits" className="flex w-full justify-between sm:w-auto sm:gap-1">
             {FILTERS.map(({ label }) => (
               <button
                 key={label}
                 type="button"
                 aria-pressed={filter === label}
                 onClick={() => setFilter(label)}
-                className={`min-h-9 whitespace-nowrap rounded-full px-3.5 text-sm font-medium transition-colors ${
+                className={`min-h-10 whitespace-nowrap rounded-full px-2.5 text-sm font-medium transition-colors min-[360px]:px-3.5 lg:min-h-9 ${
                   filter === label
                     ? 'bg-accent text-canvas'
                     : 'text-muted hover:bg-canvas hover:text-ink'
@@ -81,19 +81,19 @@ export default function ManagerDashboard({ visits, loading, selectedId, newId, o
         </div>
 
         {shown.length > 0 ? (
-          <table className="w-full text-left">
-            <thead className="border-b border-line text-sm text-muted">
+          <table className="block w-full text-left sm:table">
+            <thead className="hidden border-b border-line text-sm text-muted sm:table-header-group">
               <tr>
-                <th className="py-2.5 pl-4 pr-3 font-medium sm:pl-5">Client</th>
+                <th className="py-2.5 pl-5 pr-3 font-medium">Client</th>
                 <th className="hidden px-3 py-2.5 font-medium xl:table-cell">Summary</th>
                 <th className="whitespace-nowrap px-3 py-2.5 text-right font-medium">
-                  Promised<span className="hidden sm:inline"> (₹ / Date)</span>
+                  Promised (₹ / Date)
                 </th>
-                <th className="hidden whitespace-nowrap px-3 py-2.5 font-medium sm:table-cell">Risk Flag</th>
-                <th className="hidden py-2.5 pl-3 pr-5 font-medium sm:table-cell">Sentiment</th>
+                <th className="whitespace-nowrap px-3 py-2.5 font-medium">Risk Flag</th>
+                <th className="py-2.5 pl-3 pr-5 font-medium">Sentiment</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line">
+            <tbody className="block divide-y divide-line sm:table-row-group">
               {shown.map((v, index) => (
                 <Row
                   key={v.id}
@@ -170,6 +170,7 @@ function DueToday({ visits, onSelect }) {
   )
 }
 
+/** A table row, or on phones a card with the summary across its full width. */
 function Row({ visit, index, selected, isNew, onSelect }) {
   const { payment_amount, payment_due_date } = visit.promised
 
@@ -177,11 +178,11 @@ function Row({ visit, index, selected, isNew, onSelect }) {
     <tr
       onClick={onSelect}
       style={isNew ? undefined : { animationDelay: `${Math.min(index, 8) * 50}ms` }}
-      className={`cursor-pointer align-top transition-colors ${
+      className={`grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] gap-x-3 px-4 py-4 align-top transition-colors sm:table-row ${
         selected ? 'bg-accent/10' : 'hover:bg-canvas'
       } ${isNew ? 'animate-arrive' : 'animate-rise'}`}
     >
-      <td className="py-4 pl-4 pr-3 sm:pl-5 xl:w-[30%]">
+      <td className="sm:py-4 sm:pl-5 sm:pr-3 xl:w-[30%]">
         <div className="flex items-center gap-3">
           <Avatar name={visit.client_name} className="h-10 w-10 text-sm" />
           <div className="min-w-0">
@@ -195,16 +196,16 @@ function Row({ visit, index, selected, isNew, onSelect }) {
             <p className="text-sm text-muted">{visitTime(visit)}</p>
           </div>
         </div>
-        <p className="mt-2 text-sm leading-snug text-muted xl:hidden">{visit.visit_summary}</p>
-        <div className="mt-2 flex flex-wrap items-center gap-2 sm:hidden">
+        <p className="mt-2 hidden text-sm leading-snug text-muted sm:block xl:hidden">{visit.visit_summary}</p>
+      </td>
+      <td className="order-last col-span-2 mt-2.5 text-sm leading-snug text-muted sm:hidden xl:table-cell xl:px-3 xl:py-4">
+        {visit.visit_summary}
+        <div className="mt-2.5 flex flex-wrap items-center gap-2 sm:hidden">
           <SentimentBadge sentiment={visit.sentiment} />
           {visit.risk_alert && <RiskFlag reason={visit.risk_alert} />}
         </div>
       </td>
-      <td className="hidden px-3 py-4 text-sm leading-snug text-muted xl:table-cell">
-        {visit.visit_summary}
-      </td>
-      <td className="whitespace-nowrap px-3 py-4 text-right">
+      <td className="whitespace-nowrap text-right sm:px-3 sm:py-4">
         {payment_amount !== null ? (
           <span className="font-semibold tabular-nums">{formatINR(payment_amount)}</span>
         ) : (

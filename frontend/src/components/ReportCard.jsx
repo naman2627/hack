@@ -1,4 +1,4 @@
-import { CalendarDays, Check, IndianRupee, Package, TriangleAlert } from 'lucide-react'
+import { ArrowLeft, CalendarDays, Check, IndianRupee, Package, TriangleAlert } from 'lucide-react'
 import { formatDate, formatINR, visitTime } from '../format'
 import Avatar from './Avatar'
 import { ClearButton } from './Payments'
@@ -6,7 +6,7 @@ import PaymentBadge from './PaymentBadge'
 import SentimentBadge from './SentimentBadge'
 import WhatsAppDraft from './WhatsAppDraft'
 
-export default function ReportCard({ visit, draft, onDraftChange, onDraftSave, done, onDoneChange, onClear, onCopied }) {
+export default function ReportCard({ visit, draft, onDraftChange, onDraftSave, done, onDoneChange, onClear, onCopied, onBack }) {
   if (!visit) {
     return (
       <section className="card animate-rise p-6 text-center text-muted">
@@ -22,17 +22,27 @@ export default function ReportCard({ visit, draft, onDraftChange, onDraftSave, d
 
   return (
     <article aria-label={`Visit report: ${visit.client_name}`} className="card animate-rise overflow-hidden">
-      <header className="flex items-start justify-between gap-3 px-5 pb-4 pt-5 sm:px-6">
+      {onBack && (
+        <button
+          type="button"
+          onClick={onBack}
+          className="flex min-h-12 w-full items-center gap-2 border-b border-line px-5 text-sm font-medium text-accent sm:px-6 lg:hidden"
+        >
+          <ArrowLeft size={17} />
+          Back to list
+        </button>
+      )}
+      <header className="flex flex-col items-start justify-between gap-2 px-5 pb-4 pt-5 sm:flex-row sm:gap-3 sm:px-6">
         <div className="flex min-w-0 items-center gap-3.5">
           <Avatar name={visit.client_name} className="h-12 w-12 text-base" />
           <div className="min-w-0">
-            <h2 className="text-xl font-bold leading-tight tracking-tight">{visit.client_name}</h2>
+            <h2 className="break-words text-xl font-bold leading-tight tracking-tight">{visit.client_name}</h2>
             <p className="mt-0.5 text-sm text-muted">
               Visited {visitTime(visit)}
             </p>
           </div>
         </div>
-        <div className="shrink-0 pt-1">
+        <div className="shrink-0 pl-[62px] sm:pl-0 sm:pt-1">
           <SentimentBadge sentiment={visit.sentiment} />
         </div>
       </header>
@@ -63,7 +73,7 @@ export default function ReportCard({ visit, draft, onDraftChange, onDraftSave, d
 
         <section>
           <h3 className="section-title">What Was Promised</h3>
-          <dl className="mt-3 grid grid-cols-3 gap-2 rounded-2xl border border-accent/20 bg-accent/[0.07] px-3 py-5 text-center">
+          <dl className="mt-3 divide-y divide-accent/10 rounded-2xl border border-accent/20 bg-accent/[0.07] px-3 py-1 sm:grid sm:grid-cols-3 sm:gap-2 sm:divide-y-0 sm:py-5 sm:text-center">
             <Promised icon={Package} label="Order" value={order_items} />
             <Promised
               icon={IndianRupee}
@@ -77,7 +87,7 @@ export default function ReportCard({ visit, draft, onDraftChange, onDraftSave, d
             />
           </dl>
           {visit.payment_status && (
-            <div className="mt-3 flex items-center justify-between gap-3">
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
               <span className="flex items-center gap-2 text-sm text-muted">
                 Payment <PaymentBadge status={visit.payment_status} />
               </span>
@@ -110,19 +120,21 @@ export default function ReportCard({ visit, draft, onDraftChange, onDraftSave, d
                       >
                         {checked && <Check size={14} strokeWidth={3} className="animate-pop" />}
                       </span>
-                      <span
-                        className={`min-w-0 flex-1 leading-snug transition-colors ${
-                          checked ? 'text-muted line-through' : 'text-ink'
-                        }`}
-                      >
-                        {step.action}
-                      </span>
-                      {step.due_date && (
-                        <span className="flex shrink-0 items-center gap-1.5 text-sm text-muted">
-                          <CalendarDays size={13} />
-                          {formatDate(step.due_date)}
+                      <span className="flex min-w-0 flex-1 flex-col gap-x-3 gap-y-1 sm:flex-row sm:items-center">
+                        <span
+                          className={`min-w-0 flex-1 leading-snug transition-colors ${
+                            checked ? 'text-muted line-through' : 'text-ink'
+                          }`}
+                        >
+                          {step.action}
                         </span>
-                      )}
+                        {step.due_date && (
+                          <span className="flex shrink-0 items-center gap-1.5 text-sm text-muted">
+                            <CalendarDays size={13} />
+                            {formatDate(step.due_date)}
+                          </span>
+                        )}
+                      </span>
                     </label>
                   </li>
                 )
@@ -156,16 +168,16 @@ export default function ReportCard({ visit, draft, onDraftChange, onDraftSave, d
 
 function Promised({ icon: Icon, label, value }) {
   return (
-    <div className="flex min-w-0 flex-col items-center">
+    <div className="flex min-w-0 items-center gap-3 py-2.5 sm:flex-col sm:gap-0 sm:py-0">
       <span
         aria-hidden="true"
-        className="flex h-11 w-11 items-center justify-center rounded-full bg-accent/10 text-accent"
+        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent/10 text-accent sm:h-11 sm:w-11"
       >
         <Icon size={20} strokeWidth={1.5} />
       </span>
-      <dt className="mt-2 text-[13px] text-muted">{label}</dt>
+      <dt className="text-sm text-muted sm:mt-2 sm:text-[13px]">{label}</dt>
       <dd
-        className={`mt-0.5 max-w-full break-words text-sm leading-snug ${
+        className={`min-w-0 flex-1 break-words text-right text-sm leading-snug sm:mt-0.5 sm:max-w-full sm:flex-none sm:text-center ${
           value ? 'font-semibold' : 'text-muted'
         }`}
       >

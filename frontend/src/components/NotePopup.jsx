@@ -71,7 +71,7 @@ export default function NotePopup({ popup, onClose, onView, onRetry, onSample })
           type="button"
           onClick={() => close()}
           aria-label="Close"
-          className="absolute right-2.5 top-2.5 flex h-9 w-9 items-center justify-center rounded-full text-muted transition-colors hover:bg-canvas hover:text-ink"
+          className="absolute right-2 top-2 flex h-11 w-11 items-center justify-center rounded-full text-muted transition-colors hover:bg-canvas hover:text-ink"
         >
           <X size={18} />
         </button>
