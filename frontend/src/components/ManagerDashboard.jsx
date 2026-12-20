@@ -12,9 +12,18 @@ const FILTERS = [
   { label: 'Has Payment Promise', test: (v) => v.promised.payment_amount !== null },
 ]
 
+/** Phones show one of these at a time. Wider screens show all three. */
+const SECTIONS = [
+  { id: 'payments', label: 'Payments', count: (v) => v.payment_status && v.payment_status !== 'Cleared' },
+  { id: 'due', label: 'Due Today', count: (v) => v.is_due_today },
+  { id: 'visits', label: 'Visits', count: () => true },
+]
+
 export default function ManagerDashboard({ visits, loading, selectedId, newId, onSelect, onClear }) {
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState('All')
+  const [section, setSection] = useState('payments')
+  const only = (id) => (section === id ? '' : 'hidden sm:block')
 
   const dueToday = visits.filter((v) => v.is_due_today)
 
@@ -33,18 +42,43 @@ export default function ManagerDashboard({ visits, loading, selectedId, newId, o
   return (
     <section aria-label="Manager dashboard">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-        <h1 className="text-3xl font-bold tracking-tight">Field visits</h1>
-        <p className="text-muted">{today}</p>
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Field visits</h1>
+        <p className="text-sm text-muted sm:text-[15px]">{today}</p>
+      </div>
+
+      <div role="group" aria-label="Section" className="mt-3 flex border-b border-line sm:hidden">
+        {SECTIONS.map(({ id, label, count }) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={section === id}
+            onClick={() => setSection(id)}
+            className={`-mb-px min-h-12 flex-auto whitespace-nowrap border-b-2 text-sm font-semibold transition-colors ${
+              section === id ? 'border-accent text-ink' : 'border-transparent text-muted'
+            }`}
+          >
+            {label}{' '}
+            <span className={`tabular-nums ${section === id ? 'text-accent' : ''}`}>
+              {visits.filter(count).length}
+            </span>
+          </button>
+        ))}
       </div>
 
       {!loading && (
         <>
-          <DueToday visits={dueToday} onSelect={onSelect} />
-          <Payments visits={visits} onSelect={onSelect} onClear={onClear} />
+          <div className={only('due')}>
+            <DueToday visits={dueToday} onSelect={onSelect} />
+          </div>
+          <div className={only('payments')}>
+            <Payments visits={visits} onSelect={onSelect} onClear={onClear} />
+          </div>
         </>
       )}
 
-      <div className="card mt-4 animate-rise overflow-hidden [animation-delay:200ms]">
+      <div
+        className={`card mt-4 animate-rise overflow-hidden sm:[animation-delay:200ms] ${only('visits')}`}
+      >
         <div className="flex flex-wrap items-center gap-3 border-b border-line p-3 sm:p-4">
           <div className="relative w-full sm:w-auto sm:min-w-[220px] sm:flex-1">
             <Search
@@ -138,17 +172,19 @@ function DueToday({ visits, onSelect }) {
   return (
     <section
       aria-label="Promises due today"
-      className="card mt-4 animate-rise overflow-hidden [animation-delay:150ms]"
+      className="card mt-4 animate-rise overflow-hidden sm:[animation-delay:150ms]"
     >
-      <h2 className="flex items-center gap-2 px-4 py-3 text-sm font-semibold sm:px-5">
+      <h2 className="hidden items-center gap-2 px-5 py-3 text-sm font-semibold sm:flex">
         <CalendarClock size={17} className="text-accent" />
         Promises Due Today
         <span className="rounded-md bg-accent/10 px-2 text-accent tabular-nums">{visits.length}</span>
       </h2>
       {visits.length === 0 ? (
-        <p className="px-4 pb-4 text-sm text-muted sm:px-5">Nothing due today.</p>
+        <p className="px-4 py-8 text-center text-sm text-muted sm:px-5 sm:pb-4 sm:pt-0 sm:text-left">
+          Nothing due today.
+        </p>
       ) : (
-        <ul className="divide-y divide-line border-t border-line">
+        <ul className="divide-y divide-line border-line sm:border-t">
           {visits.map((v) => (
             <li key={v.id}>
               <button
@@ -179,7 +215,7 @@ function Row({ visit, index, selected, isNew, onSelect }) {
       onClick={onSelect}
       style={isNew ? undefined : { animationDelay: `${Math.min(index, 8) * 50}ms` }}
       className={`grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] gap-x-3 px-4 py-4 align-top transition-colors sm:table-row ${
-        selected ? 'bg-accent/10' : 'hover:bg-canvas'
+        selected ? 'lg:bg-accent/10' : 'hover:bg-canvas'
       } ${isNew ? 'animate-arrive' : 'animate-rise'}`}
     >
       <td className="sm:py-4 sm:pl-5 sm:pr-3 xl:w-[30%]">

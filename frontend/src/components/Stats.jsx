@@ -16,7 +16,7 @@ export default function Stats({ visits, stacked }) {
 
   return (
     <dl
-      className={`stagger grid grid-cols-2 gap-4 ${
+      className={`stagger grid grid-cols-2 gap-3 sm:gap-4 ${
         stacked ? 'lg:grid-rows-[1fr_auto]' : 'lg:grid-cols-4'
       }`}
     >
@@ -57,13 +57,13 @@ export default function Stats({ visits, stacked }) {
 
 function Count({ icon: Icon, label, value, alert = false }) {
   return (
-    <div className="card flex flex-col justify-between gap-4 p-5">
-      <dt className="flex items-start justify-between gap-2 text-sm font-medium text-muted">
+    <div className="card flex flex-row-reverse items-center justify-end gap-3 px-4 py-3.5 sm:flex-col sm:items-stretch sm:justify-between sm:gap-4 sm:p-5">
+      <dt className="flex items-start justify-between gap-2 text-[13px] font-medium leading-snug text-muted sm:text-sm">
         {label}
-        <Icon size={20} strokeWidth={1.75} className={`shrink-0 ${alert ? 'text-danger' : 'text-accent'}`} />
+        <Icon size={20} strokeWidth={1.75} className={`hidden shrink-0 sm:block ${alert ? 'text-danger' : 'text-accent'}`} />
       </dt>
       <dd
-        className={`font-display text-5xl font-bold leading-none tracking-tight tabular-nums ${
+        className={`font-display text-4xl font-bold leading-none tracking-tight tabular-nums sm:text-5xl ${
           alert ? 'text-danger' : ''
         }`}
       >

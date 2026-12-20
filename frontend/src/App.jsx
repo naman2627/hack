@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { CircleAlert } from 'lucide-react'
 import {
   getMode,
@@ -26,6 +26,8 @@ export default function App({ email, onLogOut }) {
   const [visits, setVisits] = useState([])
   const [selectedId, setSelectedId] = useState(null)
   const [newId, setNewId] = useState(null)
+  // Below desktop, the manager's report takes the place of the dashboard.
+  const [reportOpen, setReportOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [loadError, setLoadError] = useState('')
   // Rep edits, shown at once and then saved. Kept per visit so switching rows never loses them.
@@ -66,13 +68,22 @@ export default function App({ email, onLogOut }) {
     return () => window.removeEventListener('focus', connect)
   }, [status, connect])
 
-  const scrollStyle = () =>
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+  // The phone's own back button closes the report instead of leaving the app.
+  useEffect(() => {
+    const close = () => setReportOpen(false)
+    window.addEventListener('popstate', close)
+    return () => window.removeEventListener('popstate', close)
+  }, [])
+
+  // Open the report at its top, and return to the same place in the list.
+  useLayoutEffect(() => {
+    if (!isDesktop()) window.scrollTo(0, reportOpen ? 0 : listScroll.current)
+  }, [reportOpen])
 
   function revealReport() {
-    listScroll.current = window.scrollY
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     requestAnimationFrame(() =>
-      reportRef.current?.scrollIntoView({ block: 'start', behavior: scrollStyle() })
+      reportRef.current?.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' })
     )
   }
 
@@ -125,13 +136,17 @@ export default function App({ email, onLogOut }) {
 
   function changeView(next) {
     setView(next)
+    setReportOpen(false)
+    listScroll.current = 0
     window.scrollTo(0, 0)
   }
 
   function selectVisit(id) {
     setSelectedId(id)
-    // Below desktop the panels stack, so bring the report to the reader.
-    if (!isDesktop()) revealReport()
+    if (isDesktop()) return
+    listScroll.current = window.scrollY
+    window.history.pushState(null, '')
+    setReportOpen(true)
   }
 
   /** Saves edits one after another, so a slow early save cannot overwrite a later one. */
@@ -203,14 +218,13 @@ export default function App({ email, onLogOut }) {
         onDoneChange={changeDone}
         onClear={changeCleared}
         onCopied={() => notify('Message copied')}
-        onBack={
-          view === 'rep'
-            ? undefined
-            : () => window.scrollTo({ top: listScroll.current, behavior: scrollStyle() })
-        }
+        onBack={view !== 'rep' && reportOpen ? () => window.history.back() : undefined}
       />
     </div>
   )
+
+  const listOnly = reportOpen ? 'hidden lg:block' : ''
+  const reportOnly = reportOpen ? '' : 'hidden lg:block'
 
   const dashboard = (
     <ManagerDashboard
@@ -249,7 +263,7 @@ export default function App({ email, onLogOut }) {
         )}
 
         {view === 'manager' && (
-          <div className="mb-10">
+          <div className={`mb-7 sm:mb-10 ${listOnly}`}>
             <Stats visits={visits} />
           </div>
         )}
@@ -263,8 +277,8 @@ export default function App({ email, onLogOut }) {
 
         {view !== 'rep' && (
           <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_400px] xl:gap-8">
-            <div className="min-w-0">{dashboard}</div>
-            <div className="min-w-0">{report}</div>
+            <div className={`min-w-0 ${listOnly}`}>{dashboard}</div>
+            <div className={`min-w-0 ${reportOnly}`}>{report}</div>
           </div>
         )}
       </main>

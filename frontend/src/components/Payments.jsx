@@ -26,10 +26,10 @@ export default function Payments({ visits, onSelect, onClear }) {
   return (
     <section
       aria-label="Payments"
-      className="card mt-4 animate-rise overflow-hidden [animation-delay:175ms]"
+      className="card mt-4 animate-rise overflow-hidden sm:[animation-delay:175ms]"
     >
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-line px-4 py-3 sm:px-5">
-        <h2 className="flex items-center gap-2 text-sm font-semibold">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-line p-3 sm:px-5">
+        <h2 className="hidden items-center gap-2 text-sm font-semibold sm:flex">
           <IndianRupee size={17} className="text-accent" />
           Payments
         </h2>
@@ -51,7 +51,7 @@ export default function Payments({ visits, onSelect, onClear }) {
       </div>
 
       {shown.length === 0 ? (
-        <p className="px-4 py-4 text-sm text-muted sm:px-5">{EMPTY[tab]}</p>
+        <p className="px-4 py-8 text-center text-sm text-muted sm:px-5 sm:py-4 sm:text-left">{EMPTY[tab]}</p>
       ) : (
         <ul className="divide-y divide-line lg:max-h-80 lg:overflow-y-auto">
           {shown.map((v) => (
