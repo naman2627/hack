@@ -126,6 +126,7 @@ export default function App() {
 
   const recorder = (
     <VoiceRecorder
+      wide={view === 'split'}
       busy={busy}
       onAudio={analyzeAudio}
       onSample={analyzeSample}
@@ -161,15 +162,7 @@ export default function App() {
       <Navbar view={view} onViewChange={changeView} />
 
       <main className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:py-8">
-        {view === 'split' && (
-          <div className="grid items-start gap-6 lg:grid-cols-[400px_minmax(0,1fr)] xl:gap-8">
-            <div className="min-w-0 space-y-6">
-              {recorder}
-              {report}
-            </div>
-            <div className="min-w-0 lg:sticky lg:top-24">{dashboard}</div>
-          </div>
-        )}
+        {view === 'split' && <div className="mb-8">{recorder}</div>}
 
         {view === 'rep' && (
           <div className="mx-auto max-w-md space-y-6">
@@ -178,7 +171,7 @@ export default function App() {
           </div>
         )}
 
-        {view === 'manager' && (
+        {view !== 'rep' && (
           <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_400px] xl:gap-8">
             <div className="min-w-0">{dashboard}</div>
             <div className="min-w-0">{report}</div>

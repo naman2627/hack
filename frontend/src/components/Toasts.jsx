@@ -28,7 +28,7 @@ function Toast({ toast, onRemove }) {
   return (
     <p
       onAnimationEnd={() => leaving && onRemove(toast.id)}
-      className={`flex items-center gap-2.5 rounded-lg bg-ink px-4 py-3 text-sm font-medium text-white ${
+      className={`flex items-center gap-2.5 rounded-full bg-pine px-4 py-3 text-sm font-medium text-white ${
         leaving ? 'animate-toast-out' : 'animate-toast-in'
       }`}
     >

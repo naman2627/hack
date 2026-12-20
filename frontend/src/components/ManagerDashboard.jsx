@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CalendarClock, Search, TriangleAlert } from 'lucide-react'
+import { CalendarClock, IndianRupee, Search, ShieldAlert, Store, TriangleAlert } from 'lucide-react'
 import { formatDate, formatINR } from '../format'
 import { useCountUp } from '../useCountUp'
 import SentimentBadge from './SentimentBadge'
@@ -32,20 +32,32 @@ export default function ManagerDashboard({ visits, loading, selectedId, newId, o
 
   return (
     <section aria-label="Manager dashboard">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-        <h1 className="text-2xl font-semibold tracking-tight">Field visits</h1>
-        <p className="text-sm text-muted">{today}</p>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 text-cream">
+        <h1 className="text-3xl font-bold tracking-tight">Field visits</h1>
+        <p className="font-medium">{today}</p>
       </div>
 
       <dl className="stagger mt-4 grid grid-cols-2 gap-3 sm:grid-cols-[1fr_1.5fr_1fr] sm:gap-4">
-        <Kpi label="Total Visits Today" value={visits.length} />
+        <Kpi
+          label="Total Visits Today"
+          value={visits.length}
+          icon={Store}
+          tone="from-moss-light to-moss"
+        />
         <Kpi
           label="Total Payment Promises"
           value={promisedTotal}
           format={formatINR}
+          icon={IndianRupee}
+          tone="from-soil-light to-soil"
           className="order-first col-span-2 sm:order-none sm:col-span-1"
         />
-        <Kpi label="Active Risk Alerts" value={riskCount} alert={riskCount > 0} />
+        <Kpi
+          label="Active Risk Alerts"
+          value={riskCount}
+          icon={ShieldAlert}
+          tone="from-clay-light to-clay"
+        />
       </dl>
 
       {!loading && <DueToday visits={dueToday} onSelect={onSelect} />}
@@ -64,7 +76,7 @@ export default function ManagerDashboard({ visits, loading, selectedId, newId, o
               placeholder="Search client or summary"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              className="h-10 w-full rounded-lg border border-line bg-white pl-10 pr-3 text-base placeholder:text-muted sm:text-sm"
+              className="h-11 w-full rounded-full border border-line bg-white pl-10 pr-3 text-base placeholder:text-muted sm:text-sm"
             />
           </div>
           <div role="group" aria-label="Filter visits" className="flex flex-wrap gap-1">
@@ -74,9 +86,9 @@ export default function ManagerDashboard({ visits, loading, selectedId, newId, o
                 type="button"
                 aria-pressed={filter === label}
                 onClick={() => setFilter(label)}
-                className={`min-h-9 whitespace-nowrap rounded-md px-3 text-sm font-medium transition-colors ${
+                className={`min-h-9 whitespace-nowrap rounded-full px-3.5 text-sm font-medium transition-colors ${
                   filter === label
-                    ? 'bg-accent/10 text-accent'
+                    ? 'bg-accent text-white'
                     : 'text-muted hover:bg-canvas hover:text-ink'
                 }`}
               >
@@ -173,19 +185,21 @@ function DueToday({ visits, onSelect }) {
   )
 }
 
-function Kpi({ label, value, format = String, alert = false, className = '' }) {
+function Kpi({ label, value, icon: Icon, tone, format = String, className = '' }) {
   const counted = useCountUp(value)
 
   return (
     <div
-      className={`card flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-3 ${className}`}
+      className={`flex flex-col items-center rounded-3xl bg-gradient-to-br px-3 pb-5 pt-5 text-center text-white shadow-[0_14px_28px_-12px_rgb(14_36_30/0.75)] transition duration-300 hover:-translate-y-1 ${tone} ${className}`}
     >
-      <dt className="text-sm leading-snug text-muted">{label}</dt>
-      <dd
-        className={`text-3xl font-semibold leading-none tracking-tight tabular-nums transition-colors ${
-          alert ? 'text-danger' : ''
-        }`}
+      <span
+        aria-hidden="true"
+        className="flex h-12 w-12 items-center justify-center rounded-full bg-white/15 text-cream shadow-[0_6px_12px_-4px_rgb(0_0_0/0.5)]"
       >
+        <Icon size={23} strokeWidth={1.75} />
+      </span>
+      <dt className="order-last mt-1.5 text-sm font-medium leading-snug">{label}</dt>
+      <dd className="mt-3 font-display text-3xl font-bold leading-none tracking-tight tabular-nums">
         {format(counted)}
       </dd>
     </div>
@@ -200,7 +214,7 @@ function Row({ visit, index, selected, isNew, onSelect }) {
       onClick={onSelect}
       style={isNew ? undefined : { animationDelay: `${Math.min(index, 8) * 50}ms` }}
       className={`cursor-pointer align-top transition-colors ${
-        selected ? 'bg-accent/5' : 'hover:bg-canvas'
+        selected ? 'bg-sand/25' : 'hover:bg-canvas'
       } ${isNew ? 'animate-arrive' : 'animate-rise'}`}
     >
       <td className="py-3.5 pl-4 pr-3 sm:pl-5 xl:w-[23%]">

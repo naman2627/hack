@@ -50,7 +50,7 @@ export default function WhatsAppDraft({ draft, onChange, onCopied }) {
         onChange={(e) => onChange(e.target.value)}
         rows={3}
         placeholder="Write a follow-up message"
-        className="mt-2 block w-full resize-none overflow-hidden rounded-lg border border-line bg-canvas px-3.5 py-3 text-base leading-normal placeholder:text-muted sm:text-[15px]"
+        className="mt-2 block w-full resize-none overflow-hidden rounded-2xl border border-line bg-canvas px-3.5 py-3 text-base leading-normal placeholder:text-muted sm:text-[15px]"
       />
 
       <div className="mt-3 flex flex-wrap gap-2">

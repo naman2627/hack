@@ -4,21 +4,29 @@ export default {
   theme: {
     extend: {
       colors: {
-        canvas: '#F7F8FA',
-        ink: '#172033',
-        muted: '#687386',
-        line: '#E5E8EF',
-        accent: { DEFAULT: '#3157A4', dark: '#274787' },
-        success: { DEFAULT: '#16845B', dark: '#116A49' },
-        warning: '#C58A24',
-        danger: '#C74747',
+        canvas: '#F1E7D3',
+        paper: '#FCF7EC',
+        ink: '#1C2F29',
+        muted: '#5F6A5A',
+        line: '#E4D8C0',
+        cream: '#F9EBD0',
+        sand: { DEFAULT: '#EBC18F', dark: '#DFAE74' },
+        pine: { DEFAULT: '#1D4740', light: '#2F6B5C' },
+        moss: { DEFAULT: '#436B38', light: '#5A8649' },
+        soil: { DEFAULT: '#54362B', light: '#77503F' },
+        clay: { DEFAULT: '#7D5733', light: '#946B43' },
+        accent: { DEFAULT: '#2F6B57', dark: '#235244' },
+        success: { DEFAULT: '#2E7D4F', dark: '#23633E' },
+        warning: '#A8681C',
+        danger: '#B5442F',
       },
       fontFamily: {
         sans: ['"Inter Variable"', 'system-ui', 'sans-serif'],
+        display: ['"Montserrat Variable"', 'system-ui', 'sans-serif'],
       },
       keyframes: {
         arrive: {
-          '0%, 40%': { backgroundColor: 'rgb(49 87 164 / 0.14)' },
+          '0%, 40%': { backgroundColor: 'rgb(235 193 143 / 0.6)' },
           '100%': { backgroundColor: 'transparent' },
         },
         rise: { from: { opacity: 0, transform: 'translateY(14px)' } },
@@ -29,7 +37,7 @@ export default {
         },
         ripple: {
           from: { opacity: 0.35, transform: 'scale(1)' },
-          '80%, 100%': { opacity: 0, transform: 'scale(1.6)' },
+          '80%, 100%': { opacity: 0, transform: 'scale(var(--ripple, 1.6))' },
         },
         shake: {
           '0%, 100%': { transform: 'rotate(0)' },
