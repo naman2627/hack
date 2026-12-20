@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { CalendarClock, Search, TriangleAlert } from 'lucide-react'
 import { formatDate, formatINR, visitTime } from '../format'
 import Avatar from './Avatar'
+import PaymentBadge from './PaymentBadge'
+import Payments from './Payments'
 import SentimentBadge from './SentimentBadge'
 
 const FILTERS = [
@@ -10,7 +12,7 @@ const FILTERS = [
   { label: 'Has Payment Promise', test: (v) => v.promised.payment_amount !== null },
 ]
 
-export default function ManagerDashboard({ visits, loading, selectedId, newId, onSelect }) {
+export default function ManagerDashboard({ visits, loading, selectedId, newId, onSelect, onClear }) {
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState('All')
 
@@ -35,7 +37,12 @@ export default function ManagerDashboard({ visits, loading, selectedId, newId, o
         <p className="text-muted">{today}</p>
       </div>
 
-      {!loading && <DueToday visits={dueToday} onSelect={onSelect} />}
+      {!loading && (
+        <>
+          <DueToday visits={dueToday} onSelect={onSelect} />
+          <Payments visits={visits} onSelect={onSelect} onClear={onClear} />
+        </>
+      )}
 
       <div className="card mt-4 animate-rise overflow-hidden [animation-delay:200ms]">
         <div className="flex flex-wrap items-center gap-3 border-b border-line p-3 sm:p-4">
@@ -205,6 +212,11 @@ function Row({ visit, index, selected, isNew, onSelect }) {
         )}
         {payment_due_date && (
           <span className="block text-sm text-muted">{formatDate(payment_due_date)}</span>
+        )}
+        {visit.payment_status && (
+          <span className="mt-1 block">
+            <PaymentBadge status={visit.payment_status} />
+          </span>
         )}
       </td>
       <td className="hidden whitespace-nowrap px-3 py-4 sm:table-cell">

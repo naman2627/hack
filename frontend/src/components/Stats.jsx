@@ -4,13 +4,15 @@ import { useCountUp } from '../useCountUp'
 
 /** Headline numbers. `stacked` fits them in a column beside the recorder. */
 export default function Stats({ visits, stacked }) {
-  const payments = visits
-    .filter((v) => v.promised.payment_amount)
-    .sort((a, b) => b.promised.payment_amount - a.promised.payment_amount)
-  const total = useCountUp(payments.reduce((sum, v) => sum + v.promised.payment_amount, 0))
+  const sum = (list) => list.reduce((total, v) => total + (v.promised.payment_amount ?? 0), 0)
+  const promised = sum(visits)
+  const total = useCountUp(promised)
   const visitCount = useCountUp(visits.filter((v) => !v.date || v.date === toDateKey()).length)
   const riskCount = useCountUp(visits.filter((v) => v.risk_alert !== null).length)
-  const largest = payments[0]?.promised.payment_amount
+  const split = ['Cleared', 'Pending', 'Overdue'].map((status) => ({
+    status,
+    amount: sum(visits.filter((v) => v.payment_status === status)),
+  }))
 
   return (
     <dl
@@ -24,20 +26,20 @@ export default function Stats({ visits, stacked }) {
           {formatINR(total)}
         </dd>
         <dd className="mt-auto pt-5">
-          {payments.length === 0 ? (
-            <p className="text-sm">Promised payments will show here, shop by shop.</p>
+          {promised === 0 ? (
+            <p className="text-sm">Cleared, pending and overdue payments will show here.</p>
           ) : (
             <ul className="space-y-2.5">
-              {payments.slice(0, 3).map((v) => (
-                <li key={v.id} className="text-sm">
+              {split.map(({ status, amount }) => (
+                <li key={status} className="text-sm">
                   <div className="flex justify-between gap-3 font-medium">
-                    <span className="truncate">{v.client_name}</span>
-                    <span className="tabular-nums">{formatINR(v.promised.payment_amount)}</span>
+                    <span>{status}</span>
+                    <span className="tabular-nums">{formatINR(amount)}</span>
                   </div>
-                  <div className="mt-1 h-1.5 rounded-full bg-canvas/15">
+                  <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-canvas/15">
                     <div
-                      className="grow-bar h-full rounded-full bg-canvas"
-                      style={{ width: `${(v.promised.payment_amount / largest) * 100}%` }}
+                      className="grow-bar h-full rounded-full bg-canvas transition-[width] duration-500"
+                      style={{ width: `${(amount / promised) * 100}%` }}
                     />
                   </div>
                 </li>

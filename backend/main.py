@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import logging
 from contextlib import asynccontextmanager
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, AsyncIterator, Dict, List, Literal, Optional
 from uuid import uuid4
@@ -24,6 +24,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from extractor import (
     IST,
+    MONEY_WORDS,
     ExtractionError,
     NotAVisitError,
     TranscriptionError,
@@ -101,12 +102,15 @@ class Visit(BaseModel):
     is_due_today: bool = False
     whatsapp_draft: str
     done_steps: List[int]
+    payment_status: Optional[Literal["Pending", "Overdue", "Cleared"]] = None
+    payment_cleared_on: Optional[str]
     transcript: str
 
 
 class VisitChanges(BaseModel):
     whatsapp_draft: Optional[str] = None
     done_steps: Optional[List[int]] = None
+    payment_cleared: Optional[bool] = None
 
 
 class Sample(BaseModel):
@@ -122,28 +126,49 @@ SAMPLES: List[Sample] = []
 
 
 # Worked out from the row each time, so they are not saved inside the report.
-NOT_IN_REPORT = {"id", "date", "timestamp", "is_due_today", "whatsapp_draft", "done_steps"}
+NOT_IN_REPORT = {"id", "date", "timestamp", "is_due_today", "whatsapp_draft", "done_steps",
+                 "payment_status", "payment_cleared_on", "payment_received"}
 
 
 def to_visit(row: Dict[str, Any]) -> Visit:
     created = datetime.fromisoformat(row["created_at"]).astimezone(IST)
+    # Missing from rows saved before this column existed.
+    cleared_at = row.get("payment_cleared_at")
     visit = Visit(
         id=row["id"],
         date=created.date().isoformat(),
         timestamp=created.strftime("%I:%M %p"),
         whatsapp_draft=row["whatsapp_draft"],
         done_steps=row["done_steps"],
+        payment_cleared_on=datetime.fromisoformat(cleared_at).astimezone(IST).date().isoformat()
+        if cleared_at
+        else None,
         **row["report"],
     )
+    visit.payment_status = payment_status(visit)
     visit.is_due_today = is_due(visit)
     return visit
 
 
+def payment_status(visit: Visit) -> Optional[str]:
+    """None if the note had no payment in it."""
+    due = visit.promised.payment_due_date
+    if visit.promised.payment_amount is None and due is None:
+        return None
+    if visit.payment_cleared_on:
+        return "Cleared"
+    return "Overdue" if due is not None and due < today_ist().isoformat() else "Pending"
+
+
 def is_due(visit: Visit) -> bool:
-    """True if a payment or next step is due or overdue in India and not ticked off yet."""
-    open_steps = [s.due_date for i, s in enumerate(visit.next_steps) if i not in visit.done_steps]
-    finished = bool(visit.next_steps) and not open_steps
-    dates = [] if finished else [visit.promised.payment_due_date, *open_steps]
+    """True if an uncleared payment or an open next step is due or overdue in India."""
+    cleared = visit.payment_status == "Cleared"
+    dates = [] if cleared else [visit.promised.payment_due_date]
+    for index, step in enumerate(visit.next_steps):
+        # "Collect payment" is finished once the payment is cleared, ticked or not.
+        collected = cleared and (MONEY_WORDS.search(step.action) or "collect" in step.action.lower())
+        if index not in visit.done_steps and not collected:
+            dates.append(step.due_date)
     today = today_ist().isoformat()
     return any(d is not None and d <= today for d in dates)
 
@@ -256,8 +281,10 @@ async def process_visit(request: Request, store=Depends(user_store)) -> Visit:
     fields = await run_in_threadpool(extract, transcript)
     report = {key: value for key, value in fields.items() if key not in NOT_IN_REPORT}
     report["transcript"] = transcript
-    row = await run_in_threadpool(store.add, next_id(), report, fields["whatsapp_draft"])
-    return to_visit(row)
+    row = {"id": next_id(), "report": report, "whatsapp_draft": fields["whatsapp_draft"]}
+    if fields["payment_received"]:
+        row["payment_cleared_at"] = datetime.now(timezone.utc).isoformat()
+    return to_visit(await run_in_threadpool(store.add, row))
 
 
 @app.get("/api/visits/due-today", response_model=List[Visit])
@@ -275,6 +302,9 @@ def update_visit(visit_id: str, changes: VisitChanges, store=Depends(user_store)
     values = changes.model_dump(exclude_none=True)
     if not values:
         raise HTTPException(status_code=400, detail="Nothing to save.")
+    if "payment_cleared" in values:
+        cleared = values.pop("payment_cleared")
+        values["payment_cleared_at"] = datetime.now(timezone.utc).isoformat() if cleared else None
     return to_visit(store.update(visit_id, values))
 
 

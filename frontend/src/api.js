@@ -70,7 +70,7 @@ export async function getVisits() {
   return data.map(toVisit)
 }
 
-/** PATCH /api/visits/:id with whatsapp_draft or done_steps. */
+/** PATCH /api/visits/:id with whatsapp_draft, done_steps or payment_cleared. */
 export async function updateVisit(id, changes) {
   return toVisit(
     await request(`/api/visits/${id}`, {

@@ -35,6 +35,8 @@ Every endpoint that returns a visit returns exactly these keys, with no wrapper:
   "is_due_today": false,
   "whatsapp_draft": "Namaste Verma ji, ...",
   "done_steps": [],
+  "payment_status": "Pending",
+  "payment_cleared_on": null,
   "transcript": "Verma ji ke kirana store gaya tha..."
 }
 ```
@@ -54,9 +56,11 @@ Every endpoint that returns a visit returns exactly these keys, with no wrapper:
 | `missing_info` | list[str] | which of shop, order, amount and payment date are missing |
 | `risk_alert` | str or null | short reason the shop or payment may be lost |
 | `sentiment` | str | `Positive`, `Neutral` or `At-Risk` |
-| `is_due_today` | bool | at response time: the payment or an open next step is due today or overdue, in India time. False once every step is done |
+| `is_due_today` | bool | at response time: an uncleared payment or an open next step is due today or overdue, in India time |
 | `whatsapp_draft` | str | Roman-script Hinglish |
 | `done_steps` | list[int] | positions in `next_steps` that are ticked off |
+| `payment_status` | str or null | `Pending`, `Overdue` (due date has passed) or `Cleared`. A note that says the money was received starts as `Cleared`. Null if no payment was mentioned |
+| `payment_cleared_on` | str or null | `YYYY-MM-DD` |
 | `transcript` | str | what the rep said |
 
 ## Endpoints
@@ -65,7 +69,7 @@ Every endpoint that returns a visit returns exactly these keys, with no wrapper:
 | --- | --- | --- | --- |
 | `POST` | `/api/visits/process` | multipart field `file`, **or** JSON `{"transcript": "..."}` | one Visit, also added to the list |
 | `GET` | `/api/visits` | - | array of Visits, newest first |
-| `PATCH` | `/api/visits/{id}` | JSON with `whatsapp_draft` and/or `done_steps` | the updated Visit |
+| `PATCH` | `/api/visits/{id}` | JSON with any of `whatsapp_draft`, `done_steps`, `payment_cleared` (bool) | the updated Visit |
 | `GET` | `/api/config` | - | `{"supabase_url","supabase_key"}`, both null when login is off |
 | `GET` | `/api/visits/due-today` | - | array of Visits where `is_due_today` is true |
 | `GET` | `/api/samples` | - | array of `{id, label, transcript}` for "Try Sample" |

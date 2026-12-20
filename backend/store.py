@@ -4,7 +4,8 @@ With SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY set, visits live in Supabase and 
 request carries the user's own login token, so the database's row level security decides
 what they can see. Without them there is no login and visits go to backend/visits.json.
 
-A row is {id, created_at, report, whatsapp_draft, done_steps}. See schema.sql.
+A row is {id, created_at, report, whatsapp_draft, done_steps, payment_cleared_at}.
+See schema.sql.
 """
 
 from __future__ import annotations
@@ -113,6 +114,8 @@ class SupabaseStore:
         logger.warning("Supabase error %s: %s", resp.status_code, resp.text[:300])
         if "PGRST205" in resp.text:
             raise StoreError("The visits table is missing. Run backend/schema.sql in Supabase.")
+        if "PGRST204" in resp.text:
+            raise StoreError("The database needs an update. Run backend/schema.sql in Supabase.")
         if resp.status_code in (401, 403) and "42501" not in resp.text:
             raise LoginRequired
         raise StoreError("The database refused the request. Please try again.")
@@ -124,8 +127,7 @@ class SupabaseStore:
     def list(self) -> List[Row]:
         return self._call("GET", "/rest/v1/visits", params={"select": "*", "order": "created_at.desc"})
 
-    def add(self, visit_id: str, report: Dict[str, Any], whatsapp_draft: str) -> Row:
-        row = {"id": visit_id, "report": report, "whatsapp_draft": whatsapp_draft}
+    def add(self, row: Row) -> Row:
         return self._call("POST", "/rest/v1/visits", json=row)[0]
 
     def update(self, visit_id: str, changes: Dict[str, Any]) -> Row:
@@ -157,14 +159,8 @@ class LocalStore:
         with _local_lock:
             return self._read()[::-1]
 
-    def add(self, visit_id: str, report: Dict[str, Any], whatsapp_draft: str) -> Row:
-        row = {
-            "id": visit_id,
-            "created_at": datetime.now(timezone.utc).isoformat(),
-            "report": report,
-            "whatsapp_draft": whatsapp_draft,
-            "done_steps": [],
-        }
+    def add(self, row: Row) -> Row:
+        row = {"created_at": datetime.now(timezone.utc).isoformat(), "done_steps": [], **row}
         with _local_lock:
             self._write([*self._read(), row])
         return row

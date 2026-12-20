@@ -21,6 +21,7 @@ export const SAMPLE_VISIT = {
   missing_info: ['Next follow-up visit date not mentioned'],
   risk_alert: 'Competitor price undercut (₹5/box cheaper)',
   sentiment: 'At-Risk',
+  payment_status: 'Pending',
   whatsapp_draft:
     'Namaste Verma ji, aaj mil kar accha laga! Aapka 40 cartons Maggi ka order 22 Dec tak deliver ho jayega, aur ₹15,000 payment 25 Dec ko collect kar lenge. Dhanyawad!',
 }

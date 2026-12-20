@@ -16,6 +16,7 @@ import ManagerDashboard from './components/ManagerDashboard'
 import NotePopup from './components/NotePopup'
 import Stats from './components/Stats'
 import Toasts from './components/Toasts'
+import { toDateKey } from './format'
 
 const isDesktop = () => window.matchMedia('(min-width: 1024px)').matches
 
@@ -36,8 +37,8 @@ export default function App({ email, onLogOut }) {
   const reportRef = useRef(null)
   const saving = useRef(Promise.resolve())
 
-  const notify = (text) =>
-    setToasts((list) => [...list.slice(-2), { id: ++toastId.current, text }])
+  const notify = (text, isError = false) =>
+    setToasts((list) => [...list.slice(-2), { id: ++toastId.current, text, isError }])
 
   const connect = useCallback(async () => {
     try {
@@ -130,17 +131,32 @@ export default function App({ email, onLogOut }) {
   }
 
   /** Saves edits one after another, so a slow early save cannot overwrite a later one. */
-  function save(visit, changes, undo) {
+  function save(visit, changes, { done, undo } = {}) {
     if (visit.is_local) return
     saving.current = saving.current.then(async () => {
       try {
         const saved = await updateVisit(visit.id, changes)
         setVisits((list) => list.map((v) => (v.id === saved.id ? { ...v, ...saved } : v)))
-      } catch {
+        done?.()
+      } catch (err) {
         undo?.()
-        notify('Not saved. Check your connection.')
+        notify(err instanceof OfflineError ? 'Not saved. Check your connection.' : err.message, true)
       }
     })
+  }
+
+  function changeCleared(visit, cleared) {
+    const done = () => notify(cleared ? 'Payment cleared' : 'Payment marked as not cleared')
+    if (!visit.is_local) {
+      save(visit, { payment_cleared: cleared }, { done })
+      return
+    }
+    const changes = {
+      payment_status: cleared ? 'Cleared' : 'Pending',
+      payment_cleared_on: cleared ? toDateKey() : null,
+    }
+    setVisits((list) => list.map((v) => (v.id === visit.id ? { ...v, ...changes } : v)))
+    done()
   }
 
   function saveDraft() {
@@ -154,7 +170,9 @@ export default function App({ email, onLogOut }) {
     const { id } = selected
     const before = doneSteps[id] ?? selected.done_steps
     setDoneSteps((all) => ({ ...all, [id]: done }))
-    save(selected, { done_steps: done }, () => setDoneSteps((all) => ({ ...all, [id]: before })))
+    save(selected, { done_steps: done }, {
+      undo: () => setDoneSteps((all) => ({ ...all, [id]: before })),
+    })
     if (done.length < before.length) return
     notify(done.length === selected.next_steps.length ? 'All next steps done' : 'Step completed')
   }
@@ -179,6 +197,7 @@ export default function App({ email, onLogOut }) {
         onDraftSave={saveDraft}
         done={doneSteps[selected?.id] ?? selected?.done_steps ?? []}
         onDoneChange={changeDone}
+        onClear={changeCleared}
         onCopied={() => notify('Message copied')}
       />
     </div>
@@ -191,6 +210,7 @@ export default function App({ email, onLogOut }) {
       selectedId={selectedId}
       newId={newId}
       onSelect={selectVisit}
+      onClear={changeCleared}
     />
   )
 

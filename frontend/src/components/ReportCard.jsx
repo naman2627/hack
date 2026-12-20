@@ -1,10 +1,12 @@
 import { CalendarDays, Check, IndianRupee, Package, TriangleAlert } from 'lucide-react'
 import { formatDate, formatINR, visitTime } from '../format'
 import Avatar from './Avatar'
+import { ClearButton } from './Payments'
+import PaymentBadge from './PaymentBadge'
 import SentimentBadge from './SentimentBadge'
 import WhatsAppDraft from './WhatsAppDraft'
 
-export default function ReportCard({ visit, draft, onDraftChange, onDraftSave, done, onDoneChange, onCopied }) {
+export default function ReportCard({ visit, draft, onDraftChange, onDraftSave, done, onDoneChange, onClear, onCopied }) {
   if (!visit) {
     return (
       <section className="card animate-rise p-6 text-center text-muted">
@@ -74,6 +76,14 @@ export default function ReportCard({ visit, draft, onDraftChange, onDraftSave, d
               value={payment_due_date ? formatDate(payment_due_date) : null}
             />
           </dl>
+          {visit.payment_status && (
+            <div className="mt-3 flex items-center justify-between gap-3">
+              <span className="flex items-center gap-2 text-sm text-muted">
+                Payment <PaymentBadge status={visit.payment_status} />
+              </span>
+              <ClearButton visit={visit} onClear={onClear} />
+            </div>
+          )}
         </section>
 
         {visit.next_steps.length > 0 && (

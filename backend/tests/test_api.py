@@ -31,6 +31,8 @@ CONTRACT_KEYS = [
     "is_due_today",
     "whatsapp_draft",
     "done_steps",
+    "payment_status",
+    "payment_cleared_on",
     "transcript",
 ]
 
@@ -118,11 +120,54 @@ def test_edits_are_saved(client: TestClient) -> None:
 
     saved = client.patch(url, json={"whatsapp_draft": "Hi", "done_steps": [0]}).json()
     assert (saved["whatsapp_draft"], saved["done_steps"]) == ("Hi", [0])
-    assert not saved["is_due_today"], "a finished visit is no longer due"
+    assert saved["is_due_today"], "the payment is still open"
     assert client.get("/api/visits").json() == [saved]
 
     assert client.patch(url, json={}).status_code == 400
     assert client.patch("/api/visits/nope", json={"done_steps": []}).status_code == 404
+
+
+def test_payment_can_be_cleared_and_reopened(client: TestClient) -> None:
+    visit = submit(client, "Payment aaj shaam tak clear karenge").json()
+    url = f"/api/visits/{visit['id']}"
+    assert (visit["payment_status"], visit["payment_cleared_on"]) == ("Pending", None)
+
+    cleared = client.patch(url, json={"payment_cleared": True}).json()
+    today = ex.today_ist().isoformat()
+    assert (cleared["payment_status"], cleared["payment_cleared_on"]) == ("Cleared", today)
+    assert not cleared["is_due_today"], "its Collect payment step is finished too"
+
+    assert client.patch(url, json={"payment_cleared": False}).json() == visit
+
+
+def test_payment_already_received_is_cleared_at_once(client: TestClient) -> None:
+    for note, expected in {
+        "Gupta ji se mila, 5000 rupaye mil gaye": "Cleared",
+        "Gupta ji se mila, 5000 rupaye nahi mil gaye": "Pending",
+        "Gupta ji ne order diya, 5000 ka payment kal denge": "Pending",
+    }.items():
+        visit = submit(client, note).json()
+        assert visit["payment_status"] == expected, note
+        assert "payment_received" not in visit
+        date_missing = "Payment date not mentioned" in visit["missing_info"]
+        assert date_missing == ("nahi" in note), note
+
+
+def test_payment_status_follows_the_due_date() -> None:
+    def status(**promised) -> str:
+        fields = ex.rule_based_extract("Gupta ji se mila")
+        draft = fields.pop("whatsapp_draft")
+        fields.pop("payment_received")
+        fields["promised"] |= promised
+        # A row without payment_cleared_at, as saved before that column existed.
+        row = {"id": "1", "created_at": "2026-12-01T10:00:00+00:00", "report": {**fields, "transcript": ""},
+               "whatsapp_draft": draft, "done_steps": []}
+        return main.to_visit(row).payment_status
+
+    assert status() is None
+    assert status(payment_amount=500) == "Pending"
+    assert status(payment_amount=500, payment_due_date=ex.today_ist().isoformat()) == "Pending"
+    assert status(payment_amount=500, payment_due_date="2020-01-01") == "Overdue"
 
 
 def test_login_is_required_with_supabase(client: TestClient, monkeypatch) -> None:

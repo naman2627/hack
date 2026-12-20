@@ -266,8 +266,9 @@ Write every field in Roman script and simple English, except whatsapp_draft. Use
 - visit_summary: one sentence under 20 words: the order, the payment and any problem, leaving out whatever the note does not mention.
 - discussed: short points that were talked about, apart from the order and payment themselves.
 - order_items: everything that was ordered, with quantities, in one string, e.g. "40 cartons Maggi, 5 boxes Vim". If visit_summary mentions an order, this must too.
-- payment_amount: rupees promised, as a whole number ("pandrah hazaar" is 15000, "dedh lakh" is 150000). Do not calculate it from prices.
+- payment_amount: rupees promised or received, as a whole number ("pandrah hazaar" is 15000, "dedh lakh" is 150000). Do not calculate it from prices.
 - payment_due_date: when the payment was promised.
+- payment_received: true only if the note says this payment has already been received or collected ("paise mil gaye", "payment de diya"). False if it is promised, pending or still to be collected.
 - next_steps: everything the rep or distributor must do, including calls, documents to send and the next visit. If goods were ordered, always include delivering them. Each is a short action with its due_date, or null if the note gives no date for it.
 - risk_alert: a short reason this shop or payment could be lost, such as a competitor's cheaper rate, a complaint or overdue dues. Otherwise null.
 - sentiment: "At-Risk" if there is a risk_alert, "Positive" if the shopkeeper was clearly happy or ordering gladly, otherwise "Neutral".
@@ -306,6 +307,7 @@ REPORT_SCHEMA = _object(
     order_items=_TEXT,
     payment_amount={"type": ["integer", "null"]},
     payment_due_date=_TEXT,
+    payment_received={"type": "boolean"},
     next_steps={"type": "array", "items": _object(action={"type": "string"}, due_date=_TEXT)},
     risk_alert=_TEXT,
     sentiment={"type": "string", "enum": list(SENTIMENTS)},
@@ -437,6 +439,7 @@ def _finish(data: Dict[str, Any], transcript: str) -> Dict[str, Any]:
         order_items=text(data.get("order_items")),
         payment_amount=int(amount) if amount else None,
         payment_due_date=due,
+        payment_received=data.get("payment_received") is True,
         next_steps=[
             {"action": text(step.get("action")), "due_date": _resolve_date(step.get("due_date"))}
             for step in data.get("next_steps") or []
@@ -457,6 +460,7 @@ def _report(
     order_items: Optional[str],
     payment_amount: Optional[int],
     payment_due_date: Optional[str],
+    payment_received: bool,
     next_steps: List[Dict[str, Optional[str]]],
     risk_alert: Optional[str],
     sentiment: str,
@@ -470,7 +474,7 @@ def _report(
             ("Shop name not mentioned", client_name),
             ("Order not mentioned", order_items),
             ("Payment amount not mentioned", payment_amount),
-            ("Payment date not mentioned", payment_due_date),
+            ("Payment date not mentioned", payment_due_date or payment_received),
         )
         if not value
     ]
@@ -484,6 +488,7 @@ def _report(
             "payment_amount": payment_amount,
             "payment_due_date": payment_due_date,
         },
+        "payment_received": payment_received and bool(payment_amount or payment_due_date),
         "next_steps": next_steps,
         "missing_info": missing,
         "risk_alert": risk_alert,
@@ -555,6 +560,7 @@ def rule_based_extract(transcript: str) -> Dict[str, Any]:
         order_items=order_items,
         payment_amount=amount,
         payment_due_date=payment_date,
+        payment_received=_payment_received(clauses),
         next_steps=_extract_next_steps(text, clauses, payment_date),
         risk_alert=risk,
         sentiment=_extract_sentiment(clauses, risk, order_items),
@@ -631,6 +637,16 @@ def _extract_amount(text: str) -> Optional[int]:
         return int(float(m.group(1)) * (100000 if m.group(2).startswith("lakh") else 1000))
     m = re.search(r"(?:\brs\.?|\brupees|₹)\s*(\d[\d,]*)|(\d[\d,]{3,})\s*(?:ka|ki|ke|rs|rupees?|rupaye)\b", text)
     return int((m.group(1) or m.group(2)).replace(",", "")) or None if m else None
+
+
+def _payment_received(clauses: List[str]) -> bool:
+    received = (r"mil ga(?:ya|ye|yi)", r"de di(?:ya|ye)", r"clear kar di(?:ya|ye)", "received", "collected")
+    return any(
+        _has(c, *received)
+        and not _has(c, *NEGATIONS)
+        and (_has(c, *PAYMENT_WORDS) or _extract_amount(c) is not None)
+        for c in clauses
+    )
 
 
 def _date_in(text: str) -> Optional[str]:
