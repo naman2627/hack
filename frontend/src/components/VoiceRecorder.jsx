@@ -153,11 +153,11 @@ export default function VoiceRecorder({ wide, busy, onAudio, onSample }) {
   return (
     <section
       aria-label="Record a visit"
-      className="animate-rise rounded-2xl bg-pine p-6 text-foam sm:p-8"
+      className="animate-rise rounded-2xl bg-brand-800 p-6 text-brand-50 sm:p-8"
     >
       {busy ? (
         <div role="status" className="flex min-h-[108px] items-center gap-4">
-          <LoaderCircle size={40} strokeWidth={1.75} className="shrink-0 animate-spin text-mint" />
+          <LoaderCircle size={40} strokeWidth={1.75} className="shrink-0 animate-spin text-brand-200" />
           <p className="animate-pulse text-base font-medium">
             Listening to Hinglish audio &amp; extracting report...
           </p>
@@ -183,7 +183,7 @@ export default function VoiceRecorder({ wide, busy, onAudio, onSample }) {
             {Array.from({ length: BAR_COUNT }, (_, i) => (
               <span
                 key={i}
-                className="h-full w-1 rounded-full bg-mint"
+                className="h-full w-1 rounded-full bg-brand-200"
                 style={{ transform: 'scaleY(0.07)' }}
               />
             ))}
@@ -191,7 +191,7 @@ export default function VoiceRecorder({ wide, busy, onAudio, onSample }) {
           <button
             type="button"
             onClick={stop}
-            className="btn min-h-[56px] bg-mint px-7 text-base font-semibold text-ink hover:bg-mint-dark"
+            className="btn min-h-[56px] bg-brand-200 px-7 text-base font-semibold text-ink hover:bg-brand-300"
           >
             <Square size={16} fill="currentColor" />
             Stop &amp; Analyze
@@ -215,12 +215,12 @@ export default function VoiceRecorder({ wide, busy, onAudio, onSample }) {
           </div>
           <div className={wide ? 'lg:w-[360px]' : ''}>
             <div className="relative">
-              <span className="absolute inset-0 animate-ripple rounded-full bg-mint [--ripple:1.07]" />
+              <span className="absolute inset-0 animate-ripple rounded-full bg-brand-200 [--ripple:1.07]" />
               <button
                 type="button"
                 onClick={start}
                 disabled={starting}
-                className="btn relative min-h-[56px] w-full bg-mint text-base font-semibold text-ink hover:bg-mint-dark"
+                className="btn relative min-h-[56px] w-full bg-brand-200 text-base font-semibold text-ink hover:bg-brand-300"
               >
                 <Mic size={21} />
                 Record Visit Note
@@ -232,7 +232,7 @@ export default function VoiceRecorder({ wide, busy, onAudio, onSample }) {
                 onClick={trySample}
                 aria-label="Try Sample Hinglish Note"
                 disabled={starting}
-                className="btn flex-1 bg-teal px-3 text-white hover:bg-night"
+                className="btn flex-1 bg-brand-700 px-3 text-white hover:bg-brand-900"
               >
                 <Play size={16} />
                 Try Sample
@@ -242,7 +242,7 @@ export default function VoiceRecorder({ wide, busy, onAudio, onSample }) {
                 onClick={() => fileRef.current.click()}
                 disabled={starting}
                 title="Upload an .mp3, .wav or .webm file"
-                className="btn flex-1 bg-teal px-3 text-white hover:bg-night"
+                className="btn flex-1 bg-brand-700 px-3 text-white hover:bg-brand-900"
               >
                 <Upload size={16} />
                 Upload Audio

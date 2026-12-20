@@ -28,11 +28,11 @@ function Toast({ toast, onRemove }) {
   return (
     <p
       onAnimationEnd={() => leaving && onRemove(toast.id)}
-      className={`flex items-center gap-2.5 rounded-full bg-night px-4 py-3 text-sm font-medium text-white ${
+      className={`flex items-center gap-2.5 rounded-full bg-brand-900 px-4 py-3 text-sm font-medium text-white ${
         leaving ? 'animate-toast-out' : 'animate-toast-in'
       }`}
     >
-      <CircleCheck size={17} className="shrink-0 text-[#A5E0C7]" />
+      <CircleCheck size={17} className="shrink-0 text-brand-200" />
       {toast.text}
     </p>
   )

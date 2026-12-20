@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Check, Send, TriangleAlert, X } from 'lucide-react'
 import { formatDate, formatINR } from '../format'
 
-const BURST_COLORS = ['bg-white', 'bg-mint', 'bg-jade']
+const BURST_COLORS = ['bg-white', 'bg-brand-200', 'bg-brand-500']
 
 /**
  * Follows one voice note from start to finish in a single dialog.
@@ -50,7 +50,7 @@ export default function NotePopup({ popup, onClose, onView, onRetry, onSample })
     >
       <div
         className={`relative flex h-32 items-center justify-center overflow-hidden transition-colors duration-300 ${
-          kind === 'error' ? 'bg-danger' : 'bg-teal'
+          kind === 'error' ? 'bg-danger' : 'bg-brand-700'
         }`}
       >
         {kind === 'busy' && <SoundBars />}

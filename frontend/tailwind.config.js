@@ -4,20 +4,23 @@ export default {
   theme: {
     extend: {
       colors: {
-        // The palette, darkest to lightest.
-        night: '#0B1D17',
-        pine: '#1B3D36',
-        teal: '#2A6B5B',
-        jade: '#4FA88A',
-        mint: { DEFAULT: '#A5E0C7', dark: '#8AD2B4' },
-        foam: '#DDF5EA',
-        paper: '#FAFFFC',
-        // Roles built from it. Warning and danger stay warm so they stand out.
-        canvas: '#EAF8F1',
-        ink: '#0B1D17',
-        muted: '#4B675E',
-        line: '#CBE6DA',
-        accent: { DEFAULT: '#2A6B5B', dark: '#1B3D36' },
+        // The theme. Change these seven shades to recolour the app.
+        brand: {
+          900: '#0C202C',
+          800: '#1C3D54',
+          700: '#2A5D82',
+          500: '#3F84B3',
+          300: '#69AED6',
+          200: '#A5D2EA',
+          50: '#E3F1F9',
+        },
+        paper: '#FBFDFF',
+        canvas: '#EEF6FB',
+        ink: '#0C202C',
+        muted: '#4C6373',
+        line: '#CDE1EE',
+        accent: { DEFAULT: '#2A5D82', dark: '#1C3D54' },
+        // Meaning, not theme: green for WhatsApp and positive, warm for warnings.
         success: { DEFAULT: '#1F7A5A', dark: '#185F46' },
         warning: '#A8681C',
         danger: '#BF3F38',
@@ -28,7 +31,7 @@ export default {
       },
       keyframes: {
         arrive: {
-          '0%, 40%': { backgroundColor: 'rgb(165 224 199 / 0.7)' },
+          '0%, 40%': { backgroundColor: 'rgb(165 210 234 / 0.7)' },
           '100%': { backgroundColor: 'transparent' },
         },
         rise: { from: { opacity: 0, transform: 'translateY(14px)' } },

@@ -42,21 +42,21 @@ export default function ManagerDashboard({ visits, loading, selectedId, newId, o
           label="Total Visits Today"
           value={visits.length}
           icon={Store}
-          tone="bg-night text-white"
+          tone="bg-brand-900 text-white"
         />
         <Kpi
           label="Total Payment Promises"
           value={promisedTotal}
           format={formatINR}
           icon={IndianRupee}
-          tone="bg-teal text-white"
+          tone="bg-brand-700 text-white"
           className="order-first col-span-2 sm:order-none sm:col-span-1"
         />
         <Kpi
           label="Active Risk Alerts"
           value={riskCount}
           icon={ShieldAlert}
-          tone="bg-mint text-ink"
+          tone="bg-brand-300 text-ink"
         />
       </dl>
 
@@ -194,7 +194,7 @@ function Kpi({ label, value, icon: Icon, tone, format = String, className = '' }
     >
       <span
         aria-hidden="true"
-        className="flex h-12 w-12 items-center justify-center rounded-full bg-jade/25"
+        className="flex h-12 w-12 items-center justify-center rounded-full bg-white/20"
       >
         <Icon size={23} strokeWidth={1.75} />
       </span>
@@ -214,7 +214,7 @@ function Row({ visit, index, selected, isNew, onSelect }) {
       onClick={onSelect}
       style={isNew ? undefined : { animationDelay: `${Math.min(index, 8) * 50}ms` }}
       className={`cursor-pointer align-top transition-colors ${
-        selected ? 'bg-mint/25' : 'hover:bg-canvas'
+        selected ? 'bg-brand-200/25' : 'hover:bg-canvas'
       } ${isNew ? 'animate-arrive' : 'animate-rise'}`}
     >
       <td className="py-3.5 pl-4 pr-3 sm:pl-5 xl:w-[23%]">
