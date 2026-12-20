@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Check, Send, TriangleAlert, X } from 'lucide-react'
 import { formatDate, formatINR } from '../format'
 
-const BURST_COLORS = ['bg-white', 'bg-[#F0BE66]', 'bg-[#8FB0F2]']
+const BURST_COLORS = ['bg-accent', 'bg-accent/50', 'bg-line']
 
 /**
  * Follows one voice note from start to finish in a single dialog.
@@ -44,26 +44,26 @@ export default function NotePopup({ popup, onClose, onView, onRetry, onSample })
       }}
       onClick={(e) => e.target === dialogRef.current && close()}
       onAnimationEnd={finish}
-      className={`popup w-[calc(100%-2rem)] max-w-sm overflow-x-hidden rounded-xl bg-white text-ink shadow-2xl ${
+      className={`popup w-[calc(100%-2rem)] max-w-sm overflow-x-hidden rounded-3xl border border-line bg-paper text-ink shadow-2xl ${
         closing ? 'popup-closing' : ''
       }`}
     >
       <div
-        className={`relative flex h-32 items-center justify-center overflow-hidden transition-colors duration-300 ${
-          kind === 'error' ? 'bg-danger' : 'bg-accent'
+        className={`relative flex h-36 items-end justify-center overflow-hidden bg-gradient-to-b to-transparent ${
+          kind === 'error' ? 'from-danger/25' : 'from-accent/30'
         }`}
       >
         {kind === 'busy' && <SoundBars />}
         {kind === 'ready' && (
           <>
             <Burst />
-            <span className="relative flex h-16 w-16 animate-pop items-center justify-center rounded-full bg-white text-accent">
+            <span className="relative flex h-16 w-16 animate-pop items-center justify-center rounded-full bg-accent text-canvas">
               <Check size={34} strokeWidth={3} className="draw-check" />
             </span>
           </>
         )}
         {kind === 'error' && (
-          <span className="flex h-16 w-16 animate-pop items-center justify-center rounded-full bg-white text-danger">
+          <span className="flex h-16 w-16 animate-pop items-center justify-center rounded-full bg-danger text-canvas">
             <TriangleAlert size={30} className="animate-shake" />
           </span>
         )}
@@ -71,7 +71,7 @@ export default function NotePopup({ popup, onClose, onView, onRetry, onSample })
           type="button"
           onClick={() => close()}
           aria-label="Close"
-          className="absolute right-2.5 top-2.5 flex h-9 w-9 items-center justify-center rounded-lg text-white/80 transition-colors hover:bg-white/15 hover:text-white"
+          className="absolute right-2.5 top-2.5 flex h-9 w-9 items-center justify-center rounded-full text-muted transition-colors hover:bg-canvas hover:text-ink"
         >
           <X size={18} />
         </button>
@@ -99,7 +99,7 @@ export default function NotePopup({ popup, onClose, onView, onRetry, onSample })
                 type="button"
                 autoFocus
                 onClick={onRetry}
-                className="btn flex-1 bg-accent px-3 text-white hover:bg-accent-dark"
+                className="btn flex-1 bg-accent px-3 text-canvas hover:bg-accent-dark"
               >
                 Try Again
               </button>
@@ -135,7 +135,7 @@ function Ready({ visit, onView }) {
       </div>
 
       {visit.is_canned && (
-        <p className="mt-4 rounded-lg bg-warning/15 px-3 py-2.5 text-sm">
+        <p className="mt-4 rounded-2xl border border-line bg-canvas px-3 py-2.5 text-sm">
           Sample report: the backend has no speech key, so your audio was not transcribed.
         </p>
       )}
@@ -152,7 +152,7 @@ function Ready({ visit, onView }) {
       )}
 
       {visit.risk_alert && (
-        <p className="mt-4 flex gap-2 rounded-lg bg-danger/10 px-3 py-2.5 text-left text-sm">
+        <p className="mt-4 flex gap-2 rounded-2xl bg-danger/10 px-3 py-2.5 text-left text-sm">
           <TriangleAlert size={16} className="mt-0.5 shrink-0 animate-shake text-danger" />
           {visit.risk_alert}
         </p>
@@ -163,7 +163,7 @@ function Ready({ visit, onView }) {
           type="button"
           autoFocus
           onClick={onView}
-          className="btn w-full bg-accent text-white hover:bg-accent-dark"
+          className="btn w-full bg-accent text-canvas hover:bg-accent-dark"
         >
           View Report
         </button>
@@ -190,7 +190,7 @@ function SoundBars() {
         <span
           key={i}
           style={{ animationDelay: `${(i * 270) % 1000}ms`, animationDuration: '0.9s' }}
-          className="h-full w-1.5 animate-bar rounded-full bg-white"
+          className="h-full w-1.5 animate-bar rounded-full bg-accent"
         />
       ))}
     </div>

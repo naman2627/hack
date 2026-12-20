@@ -10,7 +10,7 @@ export default function Navbar({ view, onViewChange }) {
   const navRef = useRef(null)
   const [thumb, setThumb] = useState(null)
 
-  // The white thumb slides to whichever view is active.
+  // The thumb slides to whichever view is active.
   useLayoutEffect(() => {
     const nav = navRef.current
     const measure = () => {
@@ -24,23 +24,23 @@ export default function Navbar({ view, onViewChange }) {
   }, [view])
 
   return (
-    <header className="sticky top-0 z-20 border-b border-line bg-white">
+    <header className="sticky top-0 z-20 border-b border-line bg-canvas/80 backdrop-blur-md">
       <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-3 sm:px-6 lg:grid lg:grid-cols-[1fr_auto_1fr]">
         <div className="flex items-center gap-3">
           <img src="/favicon.svg" alt="" className="h-8 w-8" />
-          <p className="text-lg font-semibold leading-none tracking-tight">VoiceCRM</p>
+          <p className="font-display text-xl font-bold leading-none tracking-tight">VoiceCRM</p>
         </div>
 
         <nav
           ref={navRef}
           aria-label="View"
-          className="relative order-last flex w-full rounded-lg bg-canvas p-1 lg:order-none lg:w-auto"
+          className="relative order-last flex w-full rounded-full border border-line bg-paper p-1 lg:order-none lg:w-auto"
         >
           {thumb && (
             <span
               aria-hidden="true"
               style={thumb}
-              className="absolute inset-y-1 rounded-md bg-white ring-1 ring-line transition-[left,width] duration-300 ease-out"
+              className="absolute inset-y-1 rounded-full bg-accent transition-[left,width] duration-300 ease-out"
             />
           )}
           {VIEWS.map((v) => (
@@ -49,9 +49,9 @@ export default function Navbar({ view, onViewChange }) {
               type="button"
               aria-pressed={view === v.id}
               onClick={() => onViewChange(v.id)}
-              className={`${v.className} relative min-h-9 flex-1 whitespace-nowrap rounded-md px-3 text-sm font-medium transition-colors lg:px-4 ${
+              className={`${v.className} relative min-h-9 flex-1 whitespace-nowrap rounded-full px-3 text-sm font-medium transition-colors lg:px-4 ${
                 view === v.id
-                  ? 'text-ink'
+                  ? 'text-canvas'
                   : 'text-muted hover:text-ink'
               }`}
             >

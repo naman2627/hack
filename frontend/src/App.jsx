@@ -5,6 +5,7 @@ import VoiceRecorder from './components/VoiceRecorder'
 import ReportCard from './components/ReportCard'
 import ManagerDashboard from './components/ManagerDashboard'
 import NotePopup from './components/NotePopup'
+import Stats from './components/Stats'
 import Toasts from './components/Toasts'
 
 const isDesktop = () => window.matchMedia('(min-width: 1024px)').matches
@@ -162,12 +163,15 @@ export default function App() {
 
       <main className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:py-8">
         {view === 'split' && (
-          <div className="grid items-start gap-6 lg:grid-cols-[400px_minmax(0,1fr)] xl:gap-8">
-            <div className="min-w-0 space-y-6">
-              {recorder}
-              {report}
-            </div>
-            <div className="min-w-0 lg:sticky lg:top-24">{dashboard}</div>
+          <div className="mb-10 grid gap-4 lg:grid-cols-[minmax(0,1fr)_400px] xl:gap-6">
+            {recorder}
+            <Stats visits={visits} stacked />
+          </div>
+        )}
+
+        {view === 'manager' && (
+          <div className="mb-10">
+            <Stats visits={visits} />
           </div>
         )}
 
@@ -178,7 +182,7 @@ export default function App() {
           </div>
         )}
 
-        {view === 'manager' && (
+        {view !== 'rep' && (
           <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_400px] xl:gap-8">
             <div className="min-w-0">{dashboard}</div>
             <div className="min-w-0">{report}</div>

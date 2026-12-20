@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { CalendarClock, Search, TriangleAlert } from 'lucide-react'
 import { formatDate, formatINR } from '../format'
-import { useCountUp } from '../useCountUp'
+import Avatar from './Avatar'
 import SentimentBadge from './SentimentBadge'
 
 const FILTERS = [
@@ -14,9 +14,7 @@ export default function ManagerDashboard({ visits, loading, selectedId, newId, o
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState('All')
 
-  const promisedTotal = visits.reduce((sum, v) => sum + (v.promised.payment_amount ?? 0), 0)
   const dueToday = visits.filter((v) => v.is_due_today)
-  const riskCount = visits.filter((v) => v.risk_alert !== null).length
 
   const needle = query.trim().toLowerCase()
   const { test } = FILTERS.find((f) => f.label === filter)
@@ -33,20 +31,9 @@ export default function ManagerDashboard({ visits, loading, selectedId, newId, o
   return (
     <section aria-label="Manager dashboard">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-        <h1 className="text-2xl font-semibold tracking-tight">Field visits</h1>
-        <p className="text-sm text-muted">{today}</p>
+        <h1 className="text-3xl font-bold tracking-tight">Field visits</h1>
+        <p className="text-muted">{today}</p>
       </div>
-
-      <dl className="stagger mt-4 grid grid-cols-2 gap-3 sm:grid-cols-[1fr_1.5fr_1fr] sm:gap-4">
-        <Kpi label="Total Visits Today" value={visits.length} />
-        <Kpi
-          label="Total Payment Promises"
-          value={promisedTotal}
-          format={formatINR}
-          className="order-first col-span-2 sm:order-none sm:col-span-1"
-        />
-        <Kpi label="Active Risk Alerts" value={riskCount} alert={riskCount > 0} />
-      </dl>
 
       {!loading && <DueToday visits={dueToday} onSelect={onSelect} />}
 
@@ -64,7 +51,7 @@ export default function ManagerDashboard({ visits, loading, selectedId, newId, o
               placeholder="Search client or summary"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              className="h-10 w-full rounded-lg border border-line bg-white pl-10 pr-3 text-base placeholder:text-muted sm:text-sm"
+              className="h-11 w-full rounded-full border border-line bg-canvas pl-10 pr-3 text-base placeholder:text-muted sm:text-sm"
             />
           </div>
           <div role="group" aria-label="Filter visits" className="flex flex-wrap gap-1">
@@ -74,9 +61,9 @@ export default function ManagerDashboard({ visits, loading, selectedId, newId, o
                 type="button"
                 aria-pressed={filter === label}
                 onClick={() => setFilter(label)}
-                className={`min-h-9 whitespace-nowrap rounded-md px-3 text-sm font-medium transition-colors ${
+                className={`min-h-9 whitespace-nowrap rounded-full px-3.5 text-sm font-medium transition-colors ${
                   filter === label
-                    ? 'bg-accent/10 text-accent'
+                    ? 'bg-accent text-canvas'
                     : 'text-muted hover:bg-canvas hover:text-ink'
                 }`}
               >
@@ -160,35 +147,19 @@ function DueToday({ visits, onSelect }) {
               <button
                 type="button"
                 onClick={() => onSelect(v.id)}
-                className="w-full px-4 py-3 text-left transition-colors hover:bg-canvas sm:px-5"
+                className="flex w-full items-center gap-3 px-4 py-4 text-left transition-colors hover:bg-canvas sm:px-5"
               >
-                <span className="font-semibold">{v.client_name}</span>
-                <span className="block text-sm leading-snug text-muted">{v.visit_summary}</span>
+                <Avatar name={v.client_name} className="h-10 w-10 text-sm" />
+                <span className="min-w-0">
+                  <span className="font-semibold">{v.client_name}</span>
+                  <span className="block text-sm leading-snug text-muted">{v.visit_summary}</span>
+                </span>
               </button>
             </li>
           ))}
         </ul>
       )}
     </section>
-  )
-}
-
-function Kpi({ label, value, format = String, alert = false, className = '' }) {
-  const counted = useCountUp(value)
-
-  return (
-    <div
-      className={`card flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-3 ${className}`}
-    >
-      <dt className="text-sm leading-snug text-muted">{label}</dt>
-      <dd
-        className={`text-3xl font-semibold leading-none tracking-tight tabular-nums transition-colors ${
-          alert ? 'text-danger' : ''
-        }`}
-      >
-        {format(counted)}
-      </dd>
-    </div>
   )
 }
 
@@ -200,28 +171,33 @@ function Row({ visit, index, selected, isNew, onSelect }) {
       onClick={onSelect}
       style={isNew ? undefined : { animationDelay: `${Math.min(index, 8) * 50}ms` }}
       className={`cursor-pointer align-top transition-colors ${
-        selected ? 'bg-accent/5' : 'hover:bg-canvas'
+        selected ? 'bg-accent/10' : 'hover:bg-canvas'
       } ${isNew ? 'animate-arrive' : 'animate-rise'}`}
     >
-      <td className="py-3.5 pl-4 pr-3 sm:pl-5 xl:w-[23%]">
-        <button
-          type="button"
-          aria-pressed={selected}
-          className="rounded text-left font-semibold leading-snug"
-        >
-          {visit.client_name}
-        </button>
-        <p className="text-sm text-muted">{visit.timestamp ?? 'Time not recorded'}</p>
-        <p className="mt-1 text-sm leading-snug text-muted xl:hidden">{visit.visit_summary}</p>
+      <td className="py-4 pl-4 pr-3 sm:pl-5 xl:w-[30%]">
+        <div className="flex items-center gap-3">
+          <Avatar name={visit.client_name} className="h-10 w-10 text-sm" />
+          <div className="min-w-0">
+            <button
+              type="button"
+              aria-pressed={selected}
+              className="rounded text-left font-semibold leading-snug"
+            >
+              {visit.client_name}
+            </button>
+            <p className="text-sm text-muted">{visit.timestamp ?? 'Time not recorded'}</p>
+          </div>
+        </div>
+        <p className="mt-2 text-sm leading-snug text-muted xl:hidden">{visit.visit_summary}</p>
         <div className="mt-2 flex flex-wrap items-center gap-2 sm:hidden">
           <SentimentBadge sentiment={visit.sentiment} />
           {visit.risk_alert && <RiskFlag reason={visit.risk_alert} />}
         </div>
       </td>
-      <td className="hidden px-3 py-3.5 text-sm leading-snug text-muted xl:table-cell">
+      <td className="hidden px-3 py-4 text-sm leading-snug text-muted xl:table-cell">
         {visit.visit_summary}
       </td>
-      <td className="whitespace-nowrap px-3 py-3.5 text-right">
+      <td className="whitespace-nowrap px-3 py-4 text-right">
         {payment_amount !== null ? (
           <span className="font-semibold tabular-nums">{formatINR(payment_amount)}</span>
         ) : (
@@ -231,14 +207,14 @@ function Row({ visit, index, selected, isNew, onSelect }) {
           <span className="block text-sm text-muted">{formatDate(payment_due_date)}</span>
         )}
       </td>
-      <td className="hidden whitespace-nowrap px-3 py-3.5 sm:table-cell">
+      <td className="hidden whitespace-nowrap px-3 py-4 sm:table-cell">
         {visit.risk_alert ? (
           <RiskFlag reason={visit.risk_alert} />
         ) : (
           <span className="text-muted">None</span>
         )}
       </td>
-      <td className="hidden py-3.5 pl-3 pr-5 sm:table-cell">
+      <td className="hidden py-4 pl-3 pr-5 sm:table-cell">
         <SentimentBadge sentiment={visit.sentiment} />
       </td>
     </tr>

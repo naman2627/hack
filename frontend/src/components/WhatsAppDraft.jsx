@@ -50,7 +50,7 @@ export default function WhatsAppDraft({ draft, onChange, onCopied }) {
         onChange={(e) => onChange(e.target.value)}
         rows={3}
         placeholder="Write a follow-up message"
-        className="mt-2 block w-full resize-none overflow-hidden rounded-lg border border-line bg-canvas px-3.5 py-3 text-base leading-normal placeholder:text-muted sm:text-[15px]"
+        className="mt-2 block w-full resize-none overflow-hidden rounded-2xl border border-line bg-canvas px-3.5 py-3 text-base leading-normal placeholder:text-muted sm:text-[15px]"
       />
 
       <div className="mt-3 flex flex-wrap gap-2">
@@ -59,7 +59,7 @@ export default function WhatsAppDraft({ draft, onChange, onCopied }) {
           target="_blank"
           rel="noreferrer"
           aria-disabled={empty}
-          className={`btn flex-1 whitespace-nowrap bg-success px-3 text-white hover:bg-success-dark ${
+          className={`btn flex-1 whitespace-nowrap bg-success px-3 font-semibold text-canvas hover:bg-success-dark ${
             empty ? 'pointer-events-none opacity-50' : ''
           }`}
         >

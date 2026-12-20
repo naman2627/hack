@@ -1,5 +1,6 @@
-import { CalendarDays, Check, TriangleAlert } from 'lucide-react'
+import { CalendarDays, Check, IndianRupee, Package, TriangleAlert } from 'lucide-react'
 import { formatDate, formatINR } from '../format'
+import Avatar from './Avatar'
 import SentimentBadge from './SentimentBadge'
 import WhatsAppDraft from './WhatsAppDraft'
 
@@ -20,11 +21,14 @@ export default function ReportCard({ visit, draft, onDraftChange, done, onDoneCh
   return (
     <article aria-label={`Visit report: ${visit.client_name}`} className="card animate-rise overflow-hidden">
       <header className="flex items-start justify-between gap-3 px-5 pb-4 pt-5 sm:px-6">
-        <div className="min-w-0">
-          <h2 className="text-xl font-semibold leading-tight tracking-tight">{visit.client_name}</h2>
-          <p className="mt-1 text-sm text-muted">
-            {visit.timestamp ? `Visited at ${visit.timestamp}` : 'Visit time not recorded'}
-          </p>
+        <div className="flex min-w-0 items-center gap-3.5">
+          <Avatar name={visit.client_name} className="h-12 w-12 text-base" />
+          <div className="min-w-0">
+            <h2 className="text-xl font-bold leading-tight tracking-tight">{visit.client_name}</h2>
+            <p className="mt-0.5 text-sm text-muted">
+              {visit.timestamp ? `Visited at ${visit.timestamp}` : 'Visit time not recorded'}
+            </p>
+          </div>
         </div>
         <div className="shrink-0 pt-1">
           <SentimentBadge sentiment={visit.sentiment} />
@@ -57,13 +61,18 @@ export default function ReportCard({ visit, draft, onDraftChange, done, onDoneCh
 
         <section>
           <h3 className="section-title">What Was Promised</h3>
-          <dl className="mt-2 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line">
-            <Promised label="Order" value={order_items} className="col-span-2" />
+          <dl className="mt-3 grid grid-cols-3 gap-2 rounded-2xl border border-accent/20 bg-accent/[0.07] px-3 py-5 text-center">
+            <Promised icon={Package} label="Order" value={order_items} />
             <Promised
+              icon={IndianRupee}
               label="Payment"
               value={payment_amount !== null ? formatINR(payment_amount) : null}
             />
-            <Promised label="Due" value={payment_due_date ? formatDate(payment_due_date) : null} />
+            <Promised
+              icon={CalendarDays}
+              label="Due"
+              value={payment_due_date ? formatDate(payment_due_date) : null}
+            />
           </dl>
         </section>
 
@@ -83,10 +92,10 @@ export default function ReportCard({ visit, draft, onDraftChange, done, onDoneCh
                         className="peer sr-only"
                       />
                       <span
-                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-focus-visible:ring-offset-2 ${
+                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-paper ${
                           checked
-                            ? 'border-accent bg-accent text-white'
-                            : 'border-muted bg-white'
+                            ? 'border-accent bg-accent text-canvas'
+                            : 'border-muted bg-canvas'
                         }`}
                       >
                         {checked && <Check size={14} strokeWidth={3} className="animate-pop" />}
@@ -119,7 +128,7 @@ export default function ReportCard({ visit, draft, onDraftChange, done, onDoneCh
               {visit.missing_info.map((item) => (
                 <li
                   key={item}
-                  className="flex items-center gap-1.5 rounded-md bg-warning/15 px-2.5 py-1 text-sm leading-snug"
+                  className="flex items-center gap-1.5 rounded-full border border-warning/30 bg-warning/10 px-2.5 py-1 text-sm leading-snug"
                 >
                   <TriangleAlert size={14} className="shrink-0 text-warning" />
                   {item}
@@ -135,14 +144,20 @@ export default function ReportCard({ visit, draft, onDraftChange, done, onDoneCh
   )
 }
 
-function Promised({ label, value, className = '' }) {
+function Promised({ icon: Icon, label, value }) {
   return (
-    <div className={`bg-white px-3.5 py-2.5 ${className}`}>
-      <dt className="text-sm text-muted">{label}</dt>
+    <div className="flex min-w-0 flex-col items-center">
+      <span
+        aria-hidden="true"
+        className="flex h-11 w-11 items-center justify-center rounded-full bg-accent/10 text-accent"
+      >
+        <Icon size={20} strokeWidth={1.5} />
+      </span>
+      <dt className="mt-2 text-[13px] text-muted">{label}</dt>
       <dd
-        className={
-          value ? 'text-base font-semibold leading-snug text-ink' : 'leading-snug text-muted'
-        }
+        className={`mt-0.5 max-w-full break-words text-sm leading-snug ${
+          value ? 'font-semibold' : 'text-muted'
+        }`}
       >
         {value ?? 'Not mentioned'}
       </dd>

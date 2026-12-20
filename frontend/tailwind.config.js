@@ -4,21 +4,24 @@ export default {
   theme: {
     extend: {
       colors: {
-        canvas: '#F7F8FA',
-        ink: '#172033',
-        muted: '#687386',
-        line: '#E5E8EF',
-        accent: { DEFAULT: '#3157A4', dark: '#274787' },
-        success: { DEFAULT: '#16845B', dark: '#116A49' },
-        warning: '#C58A24',
-        danger: '#C74747',
+        // Black base, sky-blue accent. Filled accent surfaces carry canvas-coloured text.
+        canvas: '#06090D',
+        paper: '#0F151C',
+        ink: '#F2F7FB',
+        muted: '#97A6B4',
+        line: '#202A35',
+        accent: { DEFAULT: '#8CCBF0', dark: '#B9E0F7' },
+        success: { DEFAULT: '#4CC38A', dark: '#73D6A5' },
+        warning: '#E3A84B',
+        danger: '#F58078',
       },
       fontFamily: {
         sans: ['"Inter Variable"', 'system-ui', 'sans-serif'],
+        display: ['"Montserrat Variable"', 'system-ui', 'sans-serif'],
       },
       keyframes: {
         arrive: {
-          '0%, 40%': { backgroundColor: 'rgb(49 87 164 / 0.14)' },
+          '0%, 40%': { backgroundColor: 'rgb(140 203 240 / 0.28)' },
           '100%': { backgroundColor: 'transparent' },
         },
         rise: { from: { opacity: 0, transform: 'translateY(14px)' } },
@@ -29,7 +32,7 @@ export default {
         },
         ripple: {
           from: { opacity: 0.35, transform: 'scale(1)' },
-          '80%, 100%': { opacity: 0, transform: 'scale(1.6)' },
+          '80%, 100%': { opacity: 0, transform: 'scale(var(--ripple, 1.6))' },
         },
         shake: {
           '0%, 100%': { transform: 'rotate(0)' },
