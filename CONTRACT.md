@@ -10,7 +10,7 @@ Every endpoint that returns a visit returns exactly these keys, with no wrapper:
 
 ```json
 {
-  "id": "visit_01",
+  "id": "visit_3f9a1c20",
   "timestamp": "10:15 AM",
   "client_name": "Verma Kirana Store",
   "visit_summary": "Ordered 10 cartons premium SKU; ₹15,000 payment due 25 Dec.",
@@ -32,7 +32,7 @@ Every endpoint that returns a visit returns exactly these keys, with no wrapper:
 
 | Field | Type | Rule |
 | --- | --- | --- |
-| `id` | str | `visit_NN`, auto-incrementing |
+| `id` | str | `visit_` plus 8 random characters |
 | `timestamp` | str | when the note was processed, India time, e.g. `10:15 AM` |
 | `client_name` | str | `"Unknown Shop"` if not mentioned |
 | `visit_summary` | str | one sentence |

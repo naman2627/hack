@@ -10,6 +10,7 @@ import json
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Literal, Optional
+from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
@@ -95,7 +96,8 @@ def stamp(visit: Visit) -> Visit:
 
 
 def next_id() -> str:
-    return f"visit_{len(VISITS) + 1:02d}"
+    """Random, so an open page never mixes up visits from before and after a restart."""
+    return f"visit_{uuid4().hex[:8]}"
 
 
 @app.on_event("startup")
@@ -142,7 +144,10 @@ async def validation_error(_: Request, exc: RequestValidationError) -> JSONRespo
 
 @app.exception_handler(Exception)
 async def unhandled_error(_: Request, exc: Exception) -> JSONResponse:
-    return error_response(500, "INTERNAL_ERROR", f"{type(exc).__name__}: {exc}")
+    response = error_response(500, "INTERNAL_ERROR", f"{type(exc).__name__}: {exc}")
+    # This handler runs outside CORSMiddleware; without the header the browser hides the error.
+    response.headers["Access-Control-Allow-Origin"] = "*"
+    return response
 
 
 # ==========================================================================

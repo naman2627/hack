@@ -258,7 +258,7 @@ Write every field in Roman script and simple English, except whatsapp_draft. Use
 - order_items: everything that was ordered, with quantities, in one string, e.g. "40 cartons Maggi, 5 boxes Vim". If visit_summary mentions an order, this must too.
 - payment_amount: rupees promised, as a whole number ("pandrah hazaar" is 15000, "dedh lakh" is 150000). Do not calculate it from prices.
 - payment_due_date: when the payment was promised.
-- next_steps: everything the rep or distributor must do, including deliveries, calls, documents to send and the next visit. Each is a short action with its due_date, or null if the note gives no date for it.
+- next_steps: everything the rep or distributor must do, including calls, documents to send and the next visit. If goods were ordered, always include delivering them. Each is a short action with its due_date, or null if the note gives no date for it.
 - risk_alert: a short reason this shop or payment could be lost, such as a competitor's cheaper rate, a complaint or overdue dues. Otherwise null.
 - sentiment: "At-Risk" if there is a risk_alert, "Positive" if the shopkeeper was clearly happy or ordering gladly, otherwise "Neutral".
 - whatsapp_draft: a polite message to the shopkeeper in Roman-script Hinglish, under 400 characters, starting "Namaste <name> ji,". Confirm the order and payment. Never mention the risk or internal notes.
@@ -330,7 +330,6 @@ def _chat(url: str, headers: Dict[str, str], transcript: str, **options: Any) ->
         url,
         headers=headers,
         json={
-            "temperature": 0,
             "response_format": {
                 "type": "json_schema",
                 "json_schema": {"name": "visit_report", "strict": True, "schema": REPORT_SCHEMA},
@@ -358,6 +357,7 @@ def _sarvam_chat(transcript: str) -> str:
         transcript,
         model=SARVAM_CHAT_MODEL,
         reasoning_effort=None,
+        temperature=0,
     )
 
 
