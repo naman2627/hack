@@ -49,7 +49,9 @@ export default function NotePopup({ popup, onClose, onView, onRetry, onSample })
       }`}
     >
       <div
-        className="relative flex h-32 items-end justify-center overflow-hidden"
+        className={`relative flex h-36 items-end justify-center overflow-hidden bg-gradient-to-b to-transparent ${
+          kind === 'error' ? 'from-danger/25' : 'from-accent/30'
+        }`}
       >
         {kind === 'busy' && <SoundBars />}
         {kind === 'ready' && (

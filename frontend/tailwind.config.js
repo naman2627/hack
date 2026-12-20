@@ -4,16 +4,16 @@ export default {
   theme: {
     extend: {
       colors: {
-        // Black theme. Filled accent surfaces carry canvas-coloured text.
-        canvas: '#0A0A0A',
-        paper: '#151515',
-        ink: '#F4F4F4',
-        muted: '#A3A3A3',
-        line: '#2C2C2C',
-        accent: { DEFAULT: '#F4F4F4', dark: '#D0D0D0' },
-        success: '#4CC38A',
+        // Black base, sky-blue accent. Filled accent surfaces carry canvas-coloured text.
+        canvas: '#06090D',
+        paper: '#0F151C',
+        ink: '#F2F7FB',
+        muted: '#97A6B4',
+        line: '#202A35',
+        accent: { DEFAULT: '#8CCBF0', dark: '#B9E0F7' },
+        success: { DEFAULT: '#4CC38A', dark: '#73D6A5' },
         warning: '#E3A84B',
-        danger: '#F2736B',
+        danger: '#F58078',
       },
       fontFamily: {
         sans: ['"Inter Variable"', 'system-ui', 'sans-serif'],
@@ -21,7 +21,7 @@ export default {
       },
       keyframes: {
         arrive: {
-          '0%, 40%': { backgroundColor: 'rgb(255 255 255 / 0.16)' },
+          '0%, 40%': { backgroundColor: 'rgb(140 203 240 / 0.28)' },
           '100%': { backgroundColor: 'transparent' },
         },
         rise: { from: { opacity: 0, transform: 'translateY(14px)' } },

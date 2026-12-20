@@ -12,6 +12,8 @@
 
   body {
     @apply bg-canvas font-sans text-[15px] leading-normal text-ink antialiased;
+    background-image: radial-gradient(1100px 620px at 30% -120px, rgb(42 93 130 / 0.42), transparent);
+    background-repeat: no-repeat;
   }
 
   h1,
@@ -30,7 +32,7 @@
 
 @layer components {
   .card {
-    @apply rounded-2xl border border-line bg-paper;
+    @apply rounded-3xl border border-line bg-paper;
   }
 
   .section-title {
@@ -44,6 +46,23 @@
   .btn-quiet {
     @apply btn border border-line bg-paper text-ink hover:bg-line;
   }
+}
+
+/* The recording stage: light rises behind the microphone. */
+.stage {
+  background:
+    radial-gradient(60% 75% at 50% 62%, rgb(63 132 179 / 0.5), transparent 72%),
+    linear-gradient(180deg, #0f1a25, #0a1016);
+}
+.waves {
+  mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent);
+}
+.waves path {
+  animation: flow 10s linear infinite;
+}
+.grow-bar {
+  transform-origin: left;
+  animation: grow 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) 0.25s backwards;
 }
 
 /* Children enter one after another. */
@@ -60,7 +79,7 @@
   animation: popup-in 0.42s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 .popup::backdrop {
-  background: rgb(0 0 0 / 0.72);
+  background: rgb(3 5 8 / 0.75);
   backdrop-filter: blur(4px);
   animation: fade-in 0.2s ease-out;
 }
@@ -89,6 +108,12 @@
   animation: draw 0.4s ease-out 0.35s backwards;
 }
 
+@keyframes flow {
+  to { transform: translateX(-600px); }
+}
+@keyframes grow {
+  from { transform: scaleX(0); }
+}
 @keyframes rise {
   from { opacity: 0; transform: translateY(14px); }
 }

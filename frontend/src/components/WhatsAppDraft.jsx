@@ -59,7 +59,7 @@ export default function WhatsAppDraft({ draft, onChange, onCopied }) {
           target="_blank"
           rel="noreferrer"
           aria-disabled={empty}
-          className={`btn flex-1 whitespace-nowrap bg-accent px-3 text-canvas hover:bg-accent-dark ${
+          className={`btn flex-1 whitespace-nowrap bg-success px-3 font-semibold text-canvas hover:bg-success-dark ${
             empty ? 'pointer-events-none opacity-50' : ''
           }`}
         >

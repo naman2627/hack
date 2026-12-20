@@ -5,6 +5,7 @@ import VoiceRecorder from './components/VoiceRecorder'
 import ReportCard from './components/ReportCard'
 import ManagerDashboard from './components/ManagerDashboard'
 import NotePopup from './components/NotePopup'
+import Stats from './components/Stats'
 import Toasts from './components/Toasts'
 
 const isDesktop = () => window.matchMedia('(min-width: 1024px)').matches
@@ -126,7 +127,6 @@ export default function App() {
 
   const recorder = (
     <VoiceRecorder
-      wide={view === 'split'}
       busy={busy}
       onAudio={analyzeAudio}
       onSample={analyzeSample}
@@ -162,7 +162,18 @@ export default function App() {
       <Navbar view={view} onViewChange={changeView} />
 
       <main className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:py-8">
-        {view === 'split' && <div className="mb-8">{recorder}</div>}
+        {view === 'split' && (
+          <div className="mb-10 grid gap-4 lg:grid-cols-[minmax(0,1fr)_400px] xl:gap-6">
+            {recorder}
+            <Stats visits={visits} stacked />
+          </div>
+        )}
+
+        {view === 'manager' && (
+          <div className="mb-10">
+            <Stats visits={visits} />
+          </div>
+        )}
 
         {view === 'rep' && (
           <div className="mx-auto max-w-md space-y-6">

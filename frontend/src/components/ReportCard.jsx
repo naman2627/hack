@@ -1,5 +1,6 @@
 import { CalendarDays, Check, IndianRupee, Package, TriangleAlert } from 'lucide-react'
 import { formatDate, formatINR } from '../format'
+import Avatar from './Avatar'
 import SentimentBadge from './SentimentBadge'
 import WhatsAppDraft from './WhatsAppDraft'
 
@@ -20,11 +21,14 @@ export default function ReportCard({ visit, draft, onDraftChange, done, onDoneCh
   return (
     <article aria-label={`Visit report: ${visit.client_name}`} className="card animate-rise overflow-hidden">
       <header className="flex items-start justify-between gap-3 px-5 pb-4 pt-5 sm:px-6">
-        <div className="min-w-0">
-          <h2 className="text-2xl font-bold leading-tight tracking-tight">{visit.client_name}</h2>
-          <p className="mt-1 text-sm text-muted">
-            {visit.timestamp ? `Visited at ${visit.timestamp}` : 'Visit time not recorded'}
-          </p>
+        <div className="flex min-w-0 items-center gap-3.5">
+          <Avatar name={visit.client_name} className="h-12 w-12 text-base" />
+          <div className="min-w-0">
+            <h2 className="text-xl font-bold leading-tight tracking-tight">{visit.client_name}</h2>
+            <p className="mt-0.5 text-sm text-muted">
+              {visit.timestamp ? `Visited at ${visit.timestamp}` : 'Visit time not recorded'}
+            </p>
+          </div>
         </div>
         <div className="shrink-0 pt-1">
           <SentimentBadge sentiment={visit.sentiment} />
@@ -57,7 +61,7 @@ export default function ReportCard({ visit, draft, onDraftChange, done, onDoneCh
 
         <section>
           <h3 className="section-title">What Was Promised</h3>
-          <dl className="mt-3 grid grid-cols-3 gap-2 rounded-2xl border border-line px-3 py-5 text-center">
+          <dl className="mt-3 grid grid-cols-3 gap-2 rounded-2xl border border-accent/20 bg-accent/[0.07] px-3 py-5 text-center">
             <Promised icon={Package} label="Order" value={order_items} />
             <Promised
               icon={IndianRupee}
@@ -124,7 +128,7 @@ export default function ReportCard({ visit, draft, onDraftChange, done, onDoneCh
               {visit.missing_info.map((item) => (
                 <li
                   key={item}
-                  className="flex items-center gap-1.5 rounded-full border border-line px-2.5 py-1 text-sm leading-snug"
+                  className="flex items-center gap-1.5 rounded-full border border-warning/30 bg-warning/10 px-2.5 py-1 text-sm leading-snug"
                 >
                   <TriangleAlert size={14} className="shrink-0 text-warning" />
                   {item}
