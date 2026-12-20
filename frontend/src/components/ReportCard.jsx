@@ -57,7 +57,7 @@ export default function ReportCard({ visit, draft, onDraftChange, done, onDoneCh
 
         <section>
           <h3 className="section-title">What Was Promised</h3>
-          <dl className="panel mt-3 grid grid-cols-3 gap-2 rounded-3xl px-3 py-5 text-center text-white">
+          <dl className="mt-3 grid grid-cols-3 gap-2 rounded-2xl bg-teal px-3 py-5 text-center text-white">
             <Promised icon={Package} label="Order" value={order_items} />
             <Promised
               icon={IndianRupee}

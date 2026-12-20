@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { AlertCircle, LoaderCircle, Mic, Play, Square, Upload } from 'lucide-react'
 import { formatTimer } from '../format'
-import Foliage from './Foliage'
 
 const BAR_COUNT = 44
 const AUDIO_EXTENSIONS = /\.(mp3|wav|webm|m4a|mp4|ogg)$/i
@@ -154,132 +153,123 @@ export default function VoiceRecorder({ wide, busy, onAudio, onSample }) {
   return (
     <section
       aria-label="Record a visit"
-      className={`relative animate-rise overflow-hidden rounded-3xl bg-teal text-foam shadow-[0_18px_40px_-16px_rgb(11_29_23/0.5)] ${
-        wide ? 'lg:bg-gradient-to-br lg:from-teal lg:to-pine' : ''
-      }`}
+      className="animate-rise rounded-2xl bg-pine p-6 text-foam sm:p-8"
     >
-      <Foliage
-        className={`absolute inset-x-0 top-0 h-60 w-full ${
-          wide ? 'lg:left-auto lg:h-full lg:w-[62%]' : ''
-        }`}
-      />
-      <div
-        aria-hidden="true"
-        className={`absolute inset-x-0 top-0 h-60 bg-gradient-to-b from-transparent from-50% to-teal ${
-          wide ? 'lg:hidden' : ''
-        }`}
-      />
-
-      <div
-        className={`relative flex flex-col justify-center px-6 pb-7 pt-60 ${
-          wide ? 'lg:min-h-[380px] lg:w-[47%] lg:px-12 lg:py-10' : ''
-        }`}
-      >
-        {busy ? (
-          <div role="status" className="flex items-center gap-4">
-            <LoaderCircle size={40} strokeWidth={1.75} className="shrink-0 animate-spin text-mint" />
-            <p className="animate-pulse text-base font-medium">
-              Listening to Hinglish audio &amp; extracting report...
-            </p>
+      {busy ? (
+        <div role="status" className="flex min-h-[108px] items-center gap-4">
+          <LoaderCircle size={40} strokeWidth={1.75} className="shrink-0 animate-spin text-mint" />
+          <p className="animate-pulse text-base font-medium">
+            Listening to Hinglish audio &amp; extracting report...
+          </p>
+        </div>
+      ) : recording ? (
+        <div
+          className={`flex min-h-[108px] flex-col gap-6 ${
+            wide ? 'lg:flex-row lg:items-center lg:gap-10' : ''
+          }`}
+        >
+          <p
+            className="flex animate-pop items-center gap-3 font-display text-5xl font-bold tabular-nums tracking-tight"
+            role="timer"
+          >
+            <span aria-hidden="true" className="h-3.5 w-3.5 animate-blink rounded-full bg-[#FF8A70]" />
+            {formatTimer(seconds)}
+          </p>
+          <div
+            ref={barsRef}
+            aria-hidden="true"
+            className={`flex h-16 w-full items-center justify-between ${wide ? 'lg:w-auto lg:flex-1' : ''}`}
+          >
+            {Array.from({ length: BAR_COUNT }, (_, i) => (
+              <span
+                key={i}
+                className="h-full w-1 rounded-full bg-mint"
+                style={{ transform: 'scaleY(0.07)' }}
+              />
+            ))}
           </div>
-        ) : recording ? (
-          <>
-            <p
-              className="flex animate-pop items-center gap-3 font-display text-5xl font-bold tabular-nums tracking-tight"
-              role="timer"
-            >
-              <span aria-hidden="true" className="h-3.5 w-3.5 animate-blink rounded-full bg-[#FF8A70]" />
-              {formatTimer(seconds)}
-            </p>
-            <div
-              ref={barsRef}
-              aria-hidden="true"
-              className="my-6 flex h-16 w-full max-w-sm items-center justify-between"
-            >
-              {Array.from({ length: BAR_COUNT }, (_, i) => (
-                <span
-                  key={i}
-                  className="h-full w-1 rounded-full bg-mint"
-                  style={{ transform: 'scaleY(0.07)' }}
-                />
-              ))}
-            </div>
-            <button
-              type="button"
-              onClick={stop}
-              className="btn min-h-[52px] w-full max-w-sm bg-mint text-base font-semibold text-ink hover:bg-mint-dark"
-            >
-              <Square size={16} fill="currentColor" />
-              Stop &amp; Analyze
-            </button>
-          </>
-        ) : (
-          <>
-            <h2 className="text-4xl font-bold leading-[1.1] tracking-tight [text-wrap:balance] xl:text-5xl">
-              Speak your visit, get the report
+          <button
+            type="button"
+            onClick={stop}
+            className="btn min-h-[56px] bg-mint px-7 text-base font-semibold text-ink hover:bg-mint-dark"
+          >
+            <Square size={16} fill="currentColor" />
+            Stop &amp; Analyze
+          </button>
+        </div>
+      ) : (
+        <div
+          className={`flex min-h-[108px] flex-col gap-6 ${
+            wide ? 'lg:flex-row lg:items-center lg:justify-between' : ''
+          }`}
+        >
+          <div>
+            <h2 className="text-3xl font-bold leading-tight tracking-tight [text-wrap:balance]">
+              Record a visit
             </h2>
-            <p className="mt-3 text-base">
+            <p className="mt-2 text-base">
               {starting
                 ? 'Allow microphone access to start'
                 : 'Hindi, English ya dono. Jaise bolte ho, bolo.'}
             </p>
-            <div className="relative mt-6 self-start">
-              <span className="absolute inset-0 animate-ripple rounded-full bg-mint [--ripple:1.18]" />
+          </div>
+          <div className={wide ? 'lg:w-[360px]' : ''}>
+            <div className="relative">
+              <span className="absolute inset-0 animate-ripple rounded-full bg-mint [--ripple:1.07]" />
               <button
                 type="button"
                 onClick={start}
                 disabled={starting}
-                className="btn relative min-h-[56px] bg-mint px-7 text-base font-semibold text-ink shadow-[0_8px_18px_-6px_rgb(11_29_23/0.5)] hover:bg-mint-dark"
+                className="btn relative min-h-[56px] w-full bg-mint text-base font-semibold text-ink hover:bg-mint-dark"
               >
                 <Mic size={21} />
                 Record Visit Note
               </button>
             </div>
-          </>
-        )}
-
-        {error && (
-          <p
-            role="alert"
-            className="mt-5 flex max-w-md animate-rise gap-2 rounded-2xl bg-paper px-4 py-3 text-sm text-ink"
-          >
-            <AlertCircle size={17} className="mt-0.5 shrink-0 animate-shake text-danger" />
-            {error}
-          </p>
-        )}
-
-        {!recording && (
-          <div className="mt-6 flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={trySample}
-              disabled={busy || starting}
-              className="btn bg-night/50 text-foam hover:bg-night"
-            >
-              <Play size={16} />
-              Try Sample Hinglish Note
-            </button>
-            <button
-              type="button"
-              onClick={() => fileRef.current.click()}
-              disabled={busy || starting}
-              title="Upload an .mp3, .wav or .webm file"
-              className="btn bg-night/50 text-foam hover:bg-night"
-            >
-              <Upload size={16} />
-              Upload Audio
-            </button>
-            <input
-              ref={fileRef}
-              type="file"
-              accept="audio/*,.mp3,.wav,.webm"
-              onChange={upload}
-              aria-label="Upload audio file"
-              className="hidden"
-            />
+            <div className="mt-3 flex gap-2">
+              <button
+                type="button"
+                onClick={trySample}
+                aria-label="Try Sample Hinglish Note"
+                disabled={starting}
+                className="btn flex-1 bg-teal px-3 text-white hover:bg-night"
+              >
+                <Play size={16} />
+                Try Sample
+              </button>
+              <button
+                type="button"
+                onClick={() => fileRef.current.click()}
+                disabled={starting}
+                title="Upload an .mp3, .wav or .webm file"
+                className="btn flex-1 bg-teal px-3 text-white hover:bg-night"
+              >
+                <Upload size={16} />
+                Upload Audio
+              </button>
+            </div>
           </div>
-        )}
-      </div>
+        </div>
+      )}
+
+      <input
+        ref={fileRef}
+        type="file"
+        accept="audio/*,.mp3,.wav,.webm"
+        onChange={upload}
+        aria-label="Upload audio file"
+        className="hidden"
+      />
+
+      {error && (
+        <p
+          role="alert"
+          className="mt-5 flex animate-rise gap-2 rounded-xl bg-paper px-4 py-3 text-sm text-ink"
+        >
+          <AlertCircle size={17} className="mt-0.5 shrink-0 animate-shake text-danger" />
+          {error}
+        </p>
+      )}
     </section>
   )
 }

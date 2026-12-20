@@ -50,7 +50,7 @@ export default function NotePopup({ popup, onClose, onView, onRetry, onSample })
     >
       <div
         className={`relative flex h-32 items-center justify-center overflow-hidden transition-colors duration-300 ${
-          kind === 'error' ? 'bg-danger' : 'panel'
+          kind === 'error' ? 'bg-danger' : 'bg-teal'
         }`}
       >
         {kind === 'busy' && <SoundBars />}

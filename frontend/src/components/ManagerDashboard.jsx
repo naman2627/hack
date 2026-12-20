@@ -42,21 +42,21 @@ export default function ManagerDashboard({ visits, loading, selectedId, newId, o
           label="Total Visits Today"
           value={visits.length}
           icon={Store}
-          tone="from-pine to-night text-white"
+          tone="bg-night text-white"
         />
         <Kpi
           label="Total Payment Promises"
           value={promisedTotal}
           format={formatINR}
           icon={IndianRupee}
-          tone="from-teal to-pine text-white"
+          tone="bg-teal text-white"
           className="order-first col-span-2 sm:order-none sm:col-span-1"
         />
         <Kpi
           label="Active Risk Alerts"
           value={riskCount}
           icon={ShieldAlert}
-          tone="from-[#6DBFA3] to-jade text-ink"
+          tone="bg-mint text-ink"
         />
       </dl>
 
@@ -190,11 +190,11 @@ function Kpi({ label, value, icon: Icon, tone, format = String, className = '' }
 
   return (
     <div
-      className={`flex flex-col items-center rounded-3xl bg-gradient-to-br px-3 pb-5 pt-5 text-center shadow-[0_14px_28px_-14px_rgb(11_29_23/0.6)] transition duration-300 hover:-translate-y-1 ${tone} ${className}`}
+      className={`flex flex-col items-center rounded-2xl px-3 py-5 text-center transition duration-300 hover:-translate-y-1 ${tone} ${className}`}
     >
       <span
         aria-hidden="true"
-        className="flex h-12 w-12 items-center justify-center rounded-full bg-white/20"
+        className="flex h-12 w-12 items-center justify-center rounded-full bg-jade/25"
       >
         <Icon size={23} strokeWidth={1.75} />
       </span>
