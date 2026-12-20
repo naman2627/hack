@@ -269,7 +269,7 @@ Write every field in Roman script and simple English, except whatsapp_draft. Use
 - payment_amount: rupees promised or received, as a whole number ("pandrah hazaar" is 15000, "dedh lakh" is 150000). Do not calculate it from prices.
 - payment_due_date: when the payment was promised.
 - payment_received: true only if the note says this payment has already been received or collected ("paise mil gaye", "payment de diya"). False if it is promised, pending or still to be collected.
-- next_steps: everything the rep or distributor must do, including calls, documents to send and the next visit. If goods were ordered, always include delivering them. Each is a short action with its due_date, or null if the note gives no date for it.
+- next_steps: everything the rep or distributor must do, including calls, documents to send and the next visit. If the note has an order, include delivering it; if it has none, do not mention delivery. Never add a step "if applicable". Each is a short action with its due_date, or null if the note gives no date for it.
 - risk_alert: a short reason this shop or payment could be lost, such as a competitor's cheaper rate, a complaint or overdue dues. Otherwise null.
 - sentiment: "At-Risk" if there is a risk_alert, "Positive" if the shopkeeper was clearly happy or ordering gladly, otherwise "Neutral".
 - whatsapp_draft: a polite message to the shopkeeper in Roman-script Hinglish, under 400 characters, starting "Namaste <name> ji,". Confirm the order and payment. Never mention the risk or internal notes.
@@ -287,6 +287,8 @@ VISIT_WORDS = re.compile(
 MONEY_WORDS = re.compile(
     r"\bpa(?:y|id|is)|udhaar|\bdues?\b|pending|baa?ki|₹|rupee|rupaye|पेमेंट|पैस|उधार|बाकी|बकाया|रुपय", re.I
 )
+
+INVENTED_DELIVERY = re.compile(r"\bdeliver.*\border|\bif (?:applicable|any)\b|^deliver (?:the )?goods\b", re.I)
 
 _TEXT = {"type": ["string", "null"]}
 
@@ -427,6 +429,16 @@ def _finish(data: Dict[str, Any], transcript: str) -> Dict[str, Any]:
     if summary and not (amount or due or MONEY_WORDS.search(transcript)) and MONEY_WORDS.search(summary):
         summary = None
 
+    order_items = text(data.get("order_items"))
+    steps = [
+        {"action": text(step.get("action")), "due_date": _resolve_date(step.get("due_date"))}
+        for step in data.get("next_steps") or []
+        if text(step.get("action"))
+    ]
+    if not order_items:
+        # Models like to add a delivery to every note, even one with nothing to deliver.
+        steps = [s for s in steps if not INVENTED_DELIVERY.search(s["action"])]
+
     risk = text(data.get("risk_alert"))
     sentiment = data.get("sentiment")
     if sentiment not in SENTIMENTS:
@@ -436,15 +448,11 @@ def _finish(data: Dict[str, Any], transcript: str) -> Dict[str, Any]:
         client_name=text(data.get("client_name")),
         visit_summary=summary,
         discussed=[item for item in map(text, data.get("discussed") or []) if item],
-        order_items=text(data.get("order_items")),
+        order_items=order_items,
         payment_amount=int(amount) if amount else None,
         payment_due_date=due,
         payment_received=data.get("payment_received") is True,
-        next_steps=[
-            {"action": text(step.get("action")), "due_date": _resolve_date(step.get("due_date"))}
-            for step in data.get("next_steps") or []
-            if text(step.get("action"))
-        ],
+        next_steps=steps,
         risk_alert=risk,
         sentiment=sentiment,
         whatsapp_draft=text(data.get("whatsapp_draft")),

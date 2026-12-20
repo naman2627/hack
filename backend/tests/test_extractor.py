@@ -172,6 +172,13 @@ class ExtractTests(unittest.TestCase):
         kept = ex._finish(data, "Gupta ji ne 5 carton maange, payment kar denge")["visit_summary"]
         self.assertEqual(kept, data["visit_summary"])
 
+    def test_delivery_without_an_order_is_dropped(self):
+        steps = [{"action": a, "due_date": None} for a in ("Deliver any ordered goods if applicable", "Deliver samples")]
+        kept = ex._finish({"next_steps": steps}, "Rajesh ji se 5000 mil gaye")["next_steps"]
+        self.assertEqual([s["action"] for s in kept], ["Deliver samples"])
+        kept = ex._finish({"next_steps": steps, "order_items": "5 cartons"}, "5 carton maange")["next_steps"]
+        self.assertEqual(len(kept), 2)
+
     def test_day_words_become_dates(self):
         monday = (0 - ex.today_ist().weekday()) % 7 or 7
         for word, expected in {
