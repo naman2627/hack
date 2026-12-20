@@ -255,15 +255,15 @@ Write every field in Roman script and simple English, except whatsapp_draft. Use
 - client_name: the shop's name, e.g. "Sharma Kirana Store". If only the owner is named, use that, e.g. "Sharma ji".
 - visit_summary: one sentence under 20 words: the order, the payment and any problem.
 - discussed: short points that were talked about, apart from the order and payment themselves.
-- order_items: what was ordered, with quantities, e.g. "40 cartons Maggi".
+- order_items: everything that was ordered, with quantities, in one string, e.g. "40 cartons Maggi, 5 boxes Vim". If visit_summary mentions an order, this must too.
 - payment_amount: rupees promised, as a whole number ("pandrah hazaar" is 15000, "dedh lakh" is 150000). Do not calculate it from prices.
 - payment_due_date: when the payment was promised.
-- next_steps: what the rep or distributor must do, each a short action with its due_date.
+- next_steps: everything the rep or distributor must do, including deliveries, calls, documents to send and the next visit. Each is a short action with its due_date, or null if the note gives no date for it.
 - risk_alert: a short reason this shop or payment could be lost, such as a competitor's cheaper rate, a complaint or overdue dues. Otherwise null.
 - sentiment: "At-Risk" if there is a risk_alert, "Positive" if the shopkeeper was clearly happy or ordering gladly, otherwise "Neutral".
 - whatsapp_draft: a polite message to the shopkeeper in Roman-script Hinglish, under 400 characters, starting "Namaste <name> ji,". Confirm the order and payment. Never mention the risk or internal notes.
 
-Dates are YYYY-MM-DD. Work out "kal", "parso", "Friday tak" and similar from today's date, always into the future."""
+Dates are YYYY-MM-DD. Copy them from this list, never work them out:"""
 
 _TEXT = {"type": ["string", "null"]}
 
@@ -313,8 +313,19 @@ def extract(transcript: str) -> Dict[str, Any]:
     return rule_based_extract(transcript)
 
 
-def _chat(url: str, headers: Dict[str, str], transcript: str, **options: Any) -> str:
+def _date_list() -> str:
+    """Upcoming dates spelled out, because models miscount days."""
     today = today_ist()
+    names = {0: "aaj, today", 1: "kal, tomorrow", 2: "parso", 7: "agle hafte, next week"}
+    lines = []
+    for offset in range(15):
+        day = today + timedelta(days=offset)
+        note = f" ({names[offset]})" if offset in names else ""
+        lines.append(f"{day:%A} {day.isoformat()}{note}")
+    return "\n".join(lines)
+
+
+def _chat(url: str, headers: Dict[str, str], transcript: str, **options: Any) -> str:
     resp = requests.post(
         url,
         headers=headers,
@@ -327,7 +338,7 @@ def _chat(url: str, headers: Dict[str, str], transcript: str, **options: Any) ->
             "messages": [
                 {
                     "role": "system",
-                    "content": f"{EXTRACTION_PROMPT}\n\nToday is {today:%A}, {today.isoformat()}.",
+                    "content": f"{EXTRACTION_PROMPT}\n{_date_list()}\nA weekday name means the first one after today.",
                 },
                 {"role": "user", "content": transcript},
             ],
