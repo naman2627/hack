@@ -69,7 +69,7 @@ Every 4xx and 5xx:
 ```
 
 `message` is shown to the rep. Codes: `BAD_REQUEST` (400), `NOT_FOUND` (404),
-`VALIDATION_ERROR` (422), `INTERNAL_ERROR` (500), `TRANSCRIPTION_FAILED` (502),
+`VALIDATION_ERROR` (422), `NOT_A_VISIT` (422, nothing about a shop in the note), `INTERNAL_ERROR` (500), `TRANSCRIPTION_FAILED` (502),
 `EXTRACTION_FAILED` (502).
 
 ## Without a key

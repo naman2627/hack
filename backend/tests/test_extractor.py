@@ -1,4 +1,4 @@
-"""Run from backend/:  python -m unittest discover tests"""
+"""Run from backend/:  python -m pytest tests -q"""
 
 import array
 import io
@@ -155,6 +155,32 @@ class ExtractTests(unittest.TestCase):
         self.assertEqual(set(result["promised"].values()), {None})
         self.assertEqual(result["next_steps"], [{"action": "Call", "due_date": None}])
         self.assertEqual(result["sentiment"], "At-Risk")
+
+    def test_note_that_is_not_a_visit_is_refused(self):
+        with self.assertRaises(ex.NotAVisitError):
+            ex._finish({"is_visit_note": False}, "hello hello testing")
+
+    def test_real_note_is_kept_even_if_the_model_doubts_it(self):
+        for note in ("Rakesh store band tha aaj", "शर्मा जी की दुकान गया था"):
+            result = ex._finish({"is_visit_note": False, "client_name": "Rakesh Store"}, note)
+            self.assertEqual(result["client_name"], "Rakesh Store")
+
+    def test_invented_payment_is_dropped_from_the_summary(self):
+        data = {"visit_summary": "Ordered 5 cartons and promised to pay.", "order_items": "5 cartons Maggi"}
+        self.assertEqual(
+            ex._finish(data, "Gupta ji ne 5 carton Maggi maange")["visit_summary"], "Ordered 5 cartons Maggi."
+        )
+        kept = ex._finish(data, "Gupta ji ne 5 carton maange, payment kar denge")["visit_summary"]
+        self.assertEqual(kept, data["visit_summary"])
+
+    def test_day_words_become_dates(self):
+        monday = (0 - ex.today_ist().weekday()) % 7 or 7
+        for word, expected in {
+            "today": day(0), "Tomorrow": day(1), "day after tomorrow": day(2), "monday": day(monday),
+            "next week": day(7), "in 10 days": day(10), "2026-12-31": "2026-12-31",
+            "2026-02-31": None, "soon": None, None: None,
+        }.items():
+            self.assertEqual(ex._resolve_date(word), expected, word)
 
     def test_hindi_script_without_a_model_is_an_error(self):
         with keys(), self.assertRaises(ex.ExtractionError):

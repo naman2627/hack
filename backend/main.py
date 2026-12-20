@@ -7,9 +7,11 @@ Recordings need a key in backend/.env. Sample notes work without one.
 from __future__ import annotations
 
 import json
+import logging
+from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Literal, Optional
+from typing import Any, AsyncIterator, Dict, List, Literal, Optional
 from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Request
@@ -23,6 +25,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from extractor import (
     IST,
     ExtractionError,
+    NotAVisitError,
     TranscriptionError,
     extract,
     llm_mode,
@@ -31,7 +34,26 @@ from extractor import (
     transcribe,
 )
 
-app = FastAPI(title="VoiceCRM API", version="2.0.0")
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    load_samples()
+    yield
+
+
+app = FastAPI(title="VoiceCRM API", version="2.0.0", lifespan=lifespan)
+
+
+# Unhandled errors must be caught here, inside CORSMiddleware. Starlette's own
+# handler sits outside it, so browsers would report a CORS failure instead.
+@app.middleware("http")
+async def catch_unhandled(request: Request, call_next):
+    try:
+        return await call_next(request)
+    except Exception as exc:
+        logger.exception("Unhandled error")
+        return error_response(500, "INTERNAL_ERROR", f"{type(exc).__name__}: {exc}")
+
 
 app.add_middleware(
     CORSMiddleware,
@@ -40,6 +62,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+logger = logging.getLogger("uvicorn.error")
 
 SAMPLES_DIR = Path(__file__).parent / "sample_visits"
 
@@ -100,7 +124,6 @@ def next_id() -> str:
     return f"visit_{uuid4().hex[:8]}"
 
 
-@app.on_event("startup")
 def load_samples() -> None:
     """The "Try Sample" notes. They only become visits when someone submits them."""
     SAMPLES.clear()
@@ -137,17 +160,14 @@ async def extraction_error(_: Request, exc: ExtractionError) -> JSONResponse:
     return error_response(502, "EXTRACTION_FAILED", str(exc))
 
 
+@app.exception_handler(NotAVisitError)
+async def not_a_visit(_: Request, exc: NotAVisitError) -> JSONResponse:
+    return error_response(422, "NOT_A_VISIT", str(exc))
+
+
 @app.exception_handler(RequestValidationError)
 async def validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:
     return error_response(422, "VALIDATION_ERROR", str(exc.errors()[:1]))
-
-
-@app.exception_handler(Exception)
-async def unhandled_error(_: Request, exc: Exception) -> JSONResponse:
-    response = error_response(500, "INTERNAL_ERROR", f"{type(exc).__name__}: {exc}")
-    # This handler runs outside CORSMiddleware; without the header the browser hides the error.
-    response.headers["Access-Control-Allow-Origin"] = "*"
-    return response
 
 
 # ==========================================================================

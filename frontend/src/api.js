@@ -12,7 +12,8 @@ const BASE = import.meta.env.VITE_API_BASE || 'http://localhost:8000'
 /** The backend could not be reached at all, as opposed to returning an error. */
 export class OfflineError extends Error {}
 
-async function request(path, options = {}, timeoutMs = 4000) {
+// A sleeping free-tier host can take a while to answer its first call.
+async function request(path, options = {}, timeoutMs = 20000) {
   let res
   try {
     res = await fetch(`${BASE}${path}`, { ...options, signal: AbortSignal.timeout(timeoutMs) })

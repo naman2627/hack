@@ -49,7 +49,8 @@ OPENAI_STT_URL = "https://api.openai.com/v1/audio/transcriptions"
 OPENAI_CHAT_URL = "https://api.openai.com/v1/chat/completions"
 
 # Overridable because providers retire model names.
-SARVAM_STT_MODEL = os.getenv("SARVAM_STT_MODEL", "").strip() or "saaras:v4"
+SARVAM_MODEL = os.getenv("SARVAM_MODEL", "").strip() or "saaras:v4"
+SARVAM_LANGUAGE_CODE = os.getenv("SARVAM_LANGUAGE_CODE", "").strip() or "hi-IN"
 SARVAM_CHAT_MODEL = os.getenv("SARVAM_CHAT_MODEL", "").strip() or "sarvam-105b"
 OPENAI_STT_MODEL = os.getenv("OPENAI_STT_MODEL", "").strip() or "whisper-1"
 OPENAI_CHAT_MODEL = os.getenv("OPENAI_CHAT_MODEL", "").strip() or "gpt-4o-mini"
@@ -103,6 +104,15 @@ class TranscriptionError(Exception):
 
 class ExtractionError(Exception):
     """The transcript could not be turned into a report. Shown to the rep."""
+
+
+class NotAVisitError(Exception):
+    """The note has nothing about a shop visit. Shown to the rep."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "This note does not describe a shop visit. Say the shop, the order and the payment."
+        )
 
 
 def transcribe(audio_bytes: bytes, filename: str) -> str:
@@ -181,7 +191,7 @@ def _sarvam_stt_chunk(audio_bytes: bytes, filename: str) -> str:
         SARVAM_STT_URL,
         headers={"api-subscription-key": SARVAM_API_KEY},
         files=_audio_part(audio_bytes, filename),
-        data={"model": SARVAM_STT_MODEL, "mode": "codemix", "language_code": "hi-IN"},
+        data={"model": SARVAM_MODEL, "mode": "codemix", "language_code": SARVAM_LANGUAGE_CODE},
         timeout=HTTP_TIMEOUT,
     )
     resp.raise_for_status()
@@ -253,7 +263,7 @@ EXTRACTION_PROMPT = """You turn a field sales rep's voice note about a shop visi
 Write every field in Roman script and simple English, except whatsapp_draft. Use only what the note says: never guess an amount, date, product or name. Use null (or an empty array) for anything not mentioned.
 
 - client_name: the shop's name, e.g. "Sharma Kirana Store". If only the owner is named, use that, e.g. "Sharma ji".
-- visit_summary: one sentence under 20 words: the order, the payment and any problem.
+- visit_summary: one sentence under 20 words: the order, the payment and any problem, leaving out whatever the note does not mention.
 - discussed: short points that were talked about, apart from the order and payment themselves.
 - order_items: everything that was ordered, with quantities, in one string, e.g. "40 cartons Maggi, 5 boxes Vim". If visit_summary mentions an order, this must too.
 - payment_amount: rupees promised, as a whole number ("pandrah hazaar" is 15000, "dedh lakh" is 150000). Do not calculate it from prices.
@@ -262,8 +272,20 @@ Write every field in Roman script and simple English, except whatsapp_draft. Use
 - risk_alert: a short reason this shop or payment could be lost, such as a competitor's cheaper rate, a complaint or overdue dues. Otherwise null.
 - sentiment: "At-Risk" if there is a risk_alert, "Positive" if the shopkeeper was clearly happy or ordering gladly, otherwise "Neutral".
 - whatsapp_draft: a polite message to the shopkeeper in Roman-script Hinglish, under 400 characters, starting "Namaste <name> ji,". Confirm the order and payment. Never mention the risk or internal notes.
+- is_visit_note: true if the note mentions any shop, shopkeeper, order, payment, delivery or visit, even briefly or if nothing was sold. False only for a greeting, a mic test or unrelated talk.
 
-Dates are YYYY-MM-DD. Copy them from this list, never work them out:"""
+Write each date exactly as one of: today, tomorrow, day after tomorrow, monday, tuesday, wednesday, thursday, friday, saturday, sunday, next week, in <number> days. Only for a calendar date such as "25 tarikh" use YYYY-MM-DD. Do not convert weekdays to calendar dates."""
+
+VISIT_WORDS = re.compile(
+    r"\d|\b(?:dukaa?n|shop|store|traders|agency|kirana|malik|order|payment|paisa|paise|udhaar|carton|peti"
+    r"|box|delivery|dispatch|stock|maal|scheme)"
+    r"|दुकान|शॉप|स्टोर|ट्रेडर्स|एजेंसी|किराना|मालिक|ऑर्डर|आर्डर|पेमेंट|पैस|उधार|कार्टन|पेटी|डिलीवरी|स्टॉक|माल|स्कीम",
+    re.I,
+)
+
+MONEY_WORDS = re.compile(
+    r"\bpa(?:y|id|is)|udhaar|\bdues?\b|pending|baa?ki|₹|rupee|rupaye|पेमेंट|पैस|उधार|बाकी|बकाया|रुपय", re.I
+)
 
 _TEXT = {"type": ["string", "null"]}
 
@@ -288,11 +310,16 @@ REPORT_SCHEMA = _object(
     risk_alert=_TEXT,
     sentiment={"type": "string", "enum": list(SENTIMENTS)},
     whatsapp_draft={"type": "string"},
+    is_visit_note={"type": "boolean"},
 )
 
 
 def extract(transcript: str) -> Dict[str, Any]:
     """Transcript -> the report fields. main.py adds id, timestamp, transcript, is_due_today."""
+    # Speech models hear a stray "haan" in silence, and report models then invent a visit.
+    if len(transcript.split()) < 3:
+        raise NotAVisitError
+
     providers = []
     if SARVAM_API_KEY:
         providers.append(_sarvam_chat)
@@ -303,6 +330,8 @@ def extract(transcript: str) -> Dict[str, Any]:
     for provider in providers:
         try:
             return _finish(json.loads(provider(transcript)), transcript)
+        except NotAVisitError:
+            raise
         except Exception as exc:
             logger.warning("%s failed: %s", provider.__name__, _describe(exc))
             reason = reason or _reason(exc)
@@ -313,16 +342,19 @@ def extract(transcript: str) -> Dict[str, Any]:
     return rule_based_extract(transcript)
 
 
-def _date_list() -> str:
-    """Upcoming dates spelled out, because models miscount days."""
-    today = today_ist()
-    names = {0: "aaj, today", 1: "kal, tomorrow", 2: "parso", 7: "agle hafte, next week"}
-    lines = []
-    for offset in range(15):
-        day = today + timedelta(days=offset)
-        note = f" ({names[offset]})" if offset in names else ""
-        lines.append(f"{day:%A} {day.isoformat()}{note}")
-    return "\n".join(lines)
+def _resolve_date(value: Any) -> Optional[str]:
+    """Turn the model's day word into a date. Models miscount days, so code does it."""
+    if not isinstance(value, str):
+        return None
+    word = value.strip().lower()
+    if is_iso_date(word):
+        return word
+    if word == "today":
+        return today_ist().isoformat()
+    days = re.fullmatch(r"in (\d{1,3}) days?", word)
+    if days:
+        return (today_ist() + timedelta(days=int(days.group(1)))).isoformat()
+    return _date_in(word)
 
 
 def _chat(url: str, headers: Dict[str, str], transcript: str, **options: Any) -> str:
@@ -337,7 +369,7 @@ def _chat(url: str, headers: Dict[str, str], transcript: str, **options: Any) ->
             "messages": [
                 {
                     "role": "system",
-                    "content": f"{EXTRACTION_PROMPT}\n{_date_list()}\nA weekday name means the first one after today.",
+                    "content": f"{EXTRACTION_PROMPT}\n\nToday is {today_ist():%A %Y-%m-%d}.",
                 },
                 {"role": "user", "content": transcript},
             ],
@@ -377,12 +409,21 @@ def _finish(data: Dict[str, Any], transcript: str) -> Dict[str, Any]:
         cleaned = value.strip() if isinstance(value, str) else ""
         return None if cleaned.lower() in ("", "null", "none", "n/a", "not mentioned") else cleaned
 
-    def iso(value: Any) -> Optional[str]:
-        return value if is_iso_date(value) else None
+    # The model sometimes doubts a real note, so plain evidence in the words overrules it.
+    if data.get("is_visit_note") is False and not VISIT_WORDS.search(transcript):
+        raise NotAVisitError
 
     amount = data.get("payment_amount")
     if isinstance(amount, bool) or not isinstance(amount, (int, float)) or amount <= 0:
         amount = None
+
+    due = _resolve_date(data.get("payment_due_date"))
+
+    # Models like to add "promised to pay" to any order. Without a word about money,
+    # drop their summary so one is built from the fields instead.
+    summary = text(data.get("visit_summary"))
+    if summary and not (amount or due or MONEY_WORDS.search(transcript)) and MONEY_WORDS.search(summary):
+        summary = None
 
     risk = text(data.get("risk_alert"))
     sentiment = data.get("sentiment")
@@ -391,13 +432,13 @@ def _finish(data: Dict[str, Any], transcript: str) -> Dict[str, Any]:
 
     return _report(
         client_name=text(data.get("client_name")),
-        visit_summary=text(data.get("visit_summary")),
+        visit_summary=summary,
         discussed=[item for item in map(text, data.get("discussed") or []) if item],
         order_items=text(data.get("order_items")),
         payment_amount=int(amount) if amount else None,
-        payment_due_date=iso(data.get("payment_due_date")),
+        payment_due_date=due,
         next_steps=[
-            {"action": text(step.get("action")), "due_date": iso(step.get("due_date"))}
+            {"action": text(step.get("action")), "due_date": _resolve_date(step.get("due_date"))}
             for step in data.get("next_steps") or []
             if text(step.get("action"))
         ],

@@ -21,4 +21,4 @@ backend splits longer notes at quiet moments.
 
 The API is described in [`CONTRACT.md`](../CONTRACT.md). Visits are kept in memory.
 
-Tests: `python -m unittest discover tests`
+Tests: `pip install -r requirements-dev.txt`, then `python -m pytest tests -q`
