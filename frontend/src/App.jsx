@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { getMode, getVisits, OfflineError, processAudio, simulateVisit } from './api'
+import { getMode, getVisits, OfflineError, processAudio, processSample, simulateVisit } from './api'
 import Navbar from './components/Navbar'
 import VoiceRecorder from './components/VoiceRecorder'
 import ReportCard from './components/ReportCard'
@@ -74,7 +74,19 @@ export default function App() {
     }
   }
 
-  const analyzeSample = () => analyze(simulateVisit)
+  // The sample must work on stage even with no backend, so offline it is simulated.
+  const analyzeSample = () =>
+    analyze(async () => {
+      try {
+        const visit = await processSample()
+        if (status === 'offline') connect()
+        return visit
+      } catch (err) {
+        if (!(err instanceof OfflineError)) throw err
+        setStatus('offline')
+        return simulateVisit()
+      }
+    })
 
   const analyzeAudio = (blob, filename) =>
     analyze(async () => {

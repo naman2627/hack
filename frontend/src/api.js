@@ -130,7 +130,27 @@ export async function processAudio(blob, filename) {
   return { ...visit, timestamp: visit.timestamp ?? clockTime() }
 }
 
-/** The prepared sample visit, after a pause that stands in for the AI. */
+let sampleIndex = 0
+
+/** Sends the backend's next sample transcript (GET /api/samples) through the real pipeline. */
+export async function processSample() {
+  const samples = await request('/api/samples')
+  if (samples.length === 0) throw new Error('The backend has no sample notes.')
+  const { transcript } = samples[sampleIndex++ % samples.length]
+  const raw = await request(
+    '/api/visits/process',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ transcript }),
+    },
+    90000
+  )
+  const visit = toVisit(raw)
+  return { ...visit, timestamp: visit.timestamp ?? clockTime() }
+}
+
+/** Offline stand-in for processSample, after a pause that stands in for the AI. */
 export async function simulateVisit() {
   await new Promise((resolve) => setTimeout(resolve, 1100))
   return { ...SAMPLE_VISIT, id: `sample_${Date.now()}`, timestamp: clockTime() }
