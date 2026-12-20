@@ -154,8 +154,8 @@ export default function VoiceRecorder({ wide, busy, onAudio, onSample }) {
   return (
     <section
       aria-label="Record a visit"
-      className={`relative animate-rise overflow-hidden rounded-3xl bg-pine-light text-cream shadow-[0_18px_40px_-16px_rgb(14_36_30/0.7)] ${
-        wide ? 'lg:bg-gradient-to-br lg:from-[#4F8C76] lg:to-[#235244]' : ''
+      className={`relative animate-rise overflow-hidden rounded-3xl bg-teal text-foam shadow-[0_18px_40px_-16px_rgb(11_29_23/0.5)] ${
+        wide ? 'lg:bg-gradient-to-br lg:from-teal lg:to-pine' : ''
       }`}
     >
       <Foliage
@@ -165,7 +165,7 @@ export default function VoiceRecorder({ wide, busy, onAudio, onSample }) {
       />
       <div
         aria-hidden="true"
-        className={`absolute inset-x-0 top-0 h-60 bg-gradient-to-b from-transparent from-50% to-pine-light ${
+        className={`absolute inset-x-0 top-0 h-60 bg-gradient-to-b from-transparent from-50% to-teal ${
           wide ? 'lg:hidden' : ''
         }`}
       />
@@ -177,7 +177,7 @@ export default function VoiceRecorder({ wide, busy, onAudio, onSample }) {
       >
         {busy ? (
           <div role="status" className="flex items-center gap-4">
-            <LoaderCircle size={40} strokeWidth={1.75} className="shrink-0 animate-spin text-sand" />
+            <LoaderCircle size={40} strokeWidth={1.75} className="shrink-0 animate-spin text-mint" />
             <p className="animate-pulse text-base font-medium">
               Listening to Hinglish audio &amp; extracting report...
             </p>
@@ -199,7 +199,7 @@ export default function VoiceRecorder({ wide, busy, onAudio, onSample }) {
               {Array.from({ length: BAR_COUNT }, (_, i) => (
                 <span
                   key={i}
-                  className="h-full w-1 rounded-full bg-sand"
+                  className="h-full w-1 rounded-full bg-mint"
                   style={{ transform: 'scaleY(0.07)' }}
                 />
               ))}
@@ -207,7 +207,7 @@ export default function VoiceRecorder({ wide, busy, onAudio, onSample }) {
             <button
               type="button"
               onClick={stop}
-              className="btn min-h-[52px] w-full max-w-sm bg-sand text-base font-semibold text-ink hover:bg-sand-dark"
+              className="btn min-h-[52px] w-full max-w-sm bg-mint text-base font-semibold text-ink hover:bg-mint-dark"
             >
               <Square size={16} fill="currentColor" />
               Stop &amp; Analyze
@@ -224,12 +224,12 @@ export default function VoiceRecorder({ wide, busy, onAudio, onSample }) {
                 : 'Hindi, English ya dono. Jaise bolte ho, bolo.'}
             </p>
             <div className="relative mt-6 self-start">
-              <span className="absolute inset-0 animate-ripple rounded-full bg-sand [--ripple:1.18]" />
+              <span className="absolute inset-0 animate-ripple rounded-full bg-mint [--ripple:1.18]" />
               <button
                 type="button"
                 onClick={start}
                 disabled={starting}
-                className="btn relative min-h-[56px] bg-sand px-7 text-base font-semibold text-ink shadow-[0_8px_18px_-6px_rgb(14_36_30/0.7)] hover:bg-sand-dark"
+                className="btn relative min-h-[56px] bg-mint px-7 text-base font-semibold text-ink shadow-[0_8px_18px_-6px_rgb(11_29_23/0.5)] hover:bg-mint-dark"
               >
                 <Mic size={21} />
                 Record Visit Note
@@ -254,7 +254,7 @@ export default function VoiceRecorder({ wide, busy, onAudio, onSample }) {
               type="button"
               onClick={trySample}
               disabled={busy || starting}
-              className="btn bg-pine/70 text-cream hover:bg-pine"
+              className="btn bg-night/50 text-foam hover:bg-night"
             >
               <Play size={16} />
               Try Sample Hinglish Note
@@ -264,7 +264,7 @@ export default function VoiceRecorder({ wide, busy, onAudio, onSample }) {
               onClick={() => fileRef.current.click()}
               disabled={busy || starting}
               title="Upload an .mp3, .wav or .webm file"
-              className="btn bg-pine/70 text-cream hover:bg-pine"
+              className="btn bg-night/50 text-foam hover:bg-night"
             >
               <Upload size={16} />
               Upload Audio

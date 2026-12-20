@@ -10,7 +10,7 @@ export default function Navbar({ view, onViewChange }) {
   const navRef = useRef(null)
   const [thumb, setThumb] = useState(null)
 
-  // The sand thumb slides to whichever view is active.
+  // The mint thumb slides to whichever view is active.
   useLayoutEffect(() => {
     const nav = navRef.current
     const measure = () => {
@@ -24,10 +24,10 @@ export default function Navbar({ view, onViewChange }) {
   }, [view])
 
   return (
-    <header className="sticky top-0 z-20 bg-pine text-cream">
+    <header className="sticky top-0 z-20 bg-night text-foam">
       <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-3 sm:px-6 lg:grid lg:grid-cols-[1fr_auto_1fr]">
         <div className="flex items-center gap-3">
-          <img src="/favicon.svg" alt="" className="h-9 w-9 rounded-xl bg-cream p-1" />
+          <img src="/favicon.svg" alt="" className="h-9 w-9 rounded-xl bg-foam p-1" />
           <p className="font-display text-xl font-bold leading-none tracking-tight">VoiceCRM</p>
         </div>
 
@@ -40,7 +40,7 @@ export default function Navbar({ view, onViewChange }) {
             <span
               aria-hidden="true"
               style={thumb}
-              className="absolute inset-y-1 rounded-full bg-sand transition-[left,width] duration-300 ease-out"
+              className="absolute inset-y-1 rounded-full bg-mint transition-[left,width] duration-300 ease-out"
             />
           )}
           {VIEWS.map((v) => (
@@ -52,7 +52,7 @@ export default function Navbar({ view, onViewChange }) {
               className={`${v.className} relative min-h-9 flex-1 whitespace-nowrap rounded-full px-3 text-sm font-medium transition-colors lg:px-4 ${
                 view === v.id
                   ? 'text-ink'
-                  : 'text-cream/85 hover:text-cream'
+                  : 'text-foam/85 hover:text-foam'
               }`}
             >
               {v.label}

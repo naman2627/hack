@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Check, Send, TriangleAlert, X } from 'lucide-react'
 import { formatDate, formatINR } from '../format'
 
-const BURST_COLORS = ['bg-white', 'bg-[#F0BE66]', 'bg-[#A9D18A]']
+const BURST_COLORS = ['bg-white', 'bg-mint', 'bg-jade']
 
 /**
  * Follows one voice note from start to finish in a single dialog.
@@ -135,7 +135,7 @@ function Ready({ visit, onView }) {
       </div>
 
       {visit.is_canned && (
-        <p className="mt-4 rounded-2xl bg-sand/40 px-3 py-2.5 text-sm">
+        <p className="mt-4 rounded-2xl bg-warning/15 px-3 py-2.5 text-sm">
           Sample report: the backend has no speech key, so your audio was not transcribed.
         </p>
       )}

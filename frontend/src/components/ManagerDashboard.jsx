@@ -32,7 +32,7 @@ export default function ManagerDashboard({ visits, loading, selectedId, newId, o
 
   return (
     <section aria-label="Manager dashboard">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 text-cream">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
         <h1 className="text-3xl font-bold tracking-tight">Field visits</h1>
         <p className="font-medium">{today}</p>
       </div>
@@ -42,21 +42,21 @@ export default function ManagerDashboard({ visits, loading, selectedId, newId, o
           label="Total Visits Today"
           value={visits.length}
           icon={Store}
-          tone="from-moss-light to-moss"
+          tone="from-pine to-night text-white"
         />
         <Kpi
           label="Total Payment Promises"
           value={promisedTotal}
           format={formatINR}
           icon={IndianRupee}
-          tone="from-soil-light to-soil"
+          tone="from-teal to-pine text-white"
           className="order-first col-span-2 sm:order-none sm:col-span-1"
         />
         <Kpi
           label="Active Risk Alerts"
           value={riskCount}
           icon={ShieldAlert}
-          tone="from-clay-light to-clay"
+          tone="from-[#6DBFA3] to-jade text-ink"
         />
       </dl>
 
@@ -190,11 +190,11 @@ function Kpi({ label, value, icon: Icon, tone, format = String, className = '' }
 
   return (
     <div
-      className={`flex flex-col items-center rounded-3xl bg-gradient-to-br px-3 pb-5 pt-5 text-center text-white shadow-[0_14px_28px_-12px_rgb(14_36_30/0.75)] transition duration-300 hover:-translate-y-1 ${tone} ${className}`}
+      className={`flex flex-col items-center rounded-3xl bg-gradient-to-br px-3 pb-5 pt-5 text-center shadow-[0_14px_28px_-14px_rgb(11_29_23/0.6)] transition duration-300 hover:-translate-y-1 ${tone} ${className}`}
     >
       <span
         aria-hidden="true"
-        className="flex h-12 w-12 items-center justify-center rounded-full bg-white/15 text-cream shadow-[0_6px_12px_-4px_rgb(0_0_0/0.5)]"
+        className="flex h-12 w-12 items-center justify-center rounded-full bg-white/20"
       >
         <Icon size={23} strokeWidth={1.75} />
       </span>
@@ -214,7 +214,7 @@ function Row({ visit, index, selected, isNew, onSelect }) {
       onClick={onSelect}
       style={isNew ? undefined : { animationDelay: `${Math.min(index, 8) * 50}ms` }}
       className={`cursor-pointer align-top transition-colors ${
-        selected ? 'bg-sand/25' : 'hover:bg-canvas'
+        selected ? 'bg-mint/25' : 'hover:bg-canvas'
       } ${isNew ? 'animate-arrive' : 'animate-rise'}`}
     >
       <td className="py-3.5 pl-4 pr-3 sm:pl-5 xl:w-[23%]">

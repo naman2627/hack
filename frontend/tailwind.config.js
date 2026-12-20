@@ -4,21 +4,23 @@ export default {
   theme: {
     extend: {
       colors: {
-        canvas: '#F1E7D3',
-        paper: '#FCF7EC',
-        ink: '#1C2F29',
-        muted: '#5F6A5A',
-        line: '#E4D8C0',
-        cream: '#F9EBD0',
-        sand: { DEFAULT: '#EBC18F', dark: '#DFAE74' },
-        pine: { DEFAULT: '#1D4740', light: '#2F6B5C' },
-        moss: { DEFAULT: '#436B38', light: '#5A8649' },
-        soil: { DEFAULT: '#54362B', light: '#77503F' },
-        clay: { DEFAULT: '#7D5733', light: '#946B43' },
-        accent: { DEFAULT: '#2F6B57', dark: '#235244' },
-        success: { DEFAULT: '#2E7D4F', dark: '#23633E' },
+        // The palette, darkest to lightest.
+        night: '#0B1D17',
+        pine: '#1B3D36',
+        teal: '#2A6B5B',
+        jade: '#4FA88A',
+        mint: { DEFAULT: '#A5E0C7', dark: '#8AD2B4' },
+        foam: '#DDF5EA',
+        paper: '#FAFFFC',
+        // Roles built from it. Warning and danger stay warm so they stand out.
+        canvas: '#EAF8F1',
+        ink: '#0B1D17',
+        muted: '#4B675E',
+        line: '#CBE6DA',
+        accent: { DEFAULT: '#2A6B5B', dark: '#1B3D36' },
+        success: { DEFAULT: '#1F7A5A', dark: '#185F46' },
         warning: '#A8681C',
-        danger: '#B5442F',
+        danger: '#BF3F38',
       },
       fontFamily: {
         sans: ['"Inter Variable"', 'system-ui', 'sans-serif'],
@@ -26,7 +28,7 @@ export default {
       },
       keyframes: {
         arrive: {
-          '0%, 40%': { backgroundColor: 'rgb(235 193 143 / 0.6)' },
+          '0%, 40%': { backgroundColor: 'rgb(165 224 199 / 0.7)' },
           '100%': { backgroundColor: 'transparent' },
         },
         rise: { from: { opacity: 0, transform: 'translateY(14px)' } },

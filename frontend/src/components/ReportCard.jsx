@@ -124,7 +124,7 @@ export default function ReportCard({ visit, draft, onDraftChange, done, onDoneCh
               {visit.missing_info.map((item) => (
                 <li
                   key={item}
-                  className="flex items-center gap-1.5 rounded-full bg-sand/40 px-2.5 py-1 text-sm leading-snug"
+                  className="flex items-center gap-1.5 rounded-full bg-warning/15 px-2.5 py-1 text-sm leading-snug"
                 >
                   <TriangleAlert size={14} className="shrink-0 text-warning" />
                   {item}
@@ -145,11 +145,11 @@ function Promised({ icon: Icon, label, value }) {
     <div className="flex min-w-0 flex-col items-center">
       <span
         aria-hidden="true"
-        className="flex h-11 w-11 items-center justify-center rounded-full border border-cream/60 text-cream"
+        className="flex h-11 w-11 items-center justify-center rounded-full border border-foam/60 text-foam"
       >
         <Icon size={20} strokeWidth={1.5} />
       </span>
-      <dt className="mt-2 text-[13px] text-cream">{label}</dt>
+      <dt className="mt-2 text-[13px] text-foam">{label}</dt>
       <dd
         className={`mt-0.5 max-w-full break-words text-sm leading-snug ${
           value ? 'font-semibold' : 'text-white/85'
