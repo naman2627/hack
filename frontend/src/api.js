@@ -1,11 +1,12 @@
 /**
- * Every backend call lives here. Nothing else in the app talks to the network.
+ * Every backend call lives here. Only login (auth.js) talks to anything else.
  *
  * The visit shape is described in ../../CONTRACT.md.
  */
 import { SAMPLE_VISIT } from './mockData'
 import { toWav } from './audio'
-import { clockTime } from './format'
+import { getToken } from './auth'
+import { clockTime, toDateKey } from './format'
 
 const BASE = import.meta.env.VITE_API_BASE || 'http://localhost:8000'
 
@@ -14,9 +15,15 @@ export class OfflineError extends Error {}
 
 // A sleeping free-tier host can take a while to answer its first call.
 async function request(path, options = {}, timeoutMs = 20000) {
+  const token = await getToken()
+  const headers = { ...options.headers, ...(token && { Authorization: `Bearer ${token}` }) }
   let res
   try {
-    res = await fetch(`${BASE}${path}`, { ...options, signal: AbortSignal.timeout(timeoutMs) })
+    res = await fetch(`${BASE}${path}`, {
+      ...options,
+      headers,
+      signal: AbortSignal.timeout(timeoutMs),
+    })
   } catch (err) {
     if (err.name === 'TimeoutError') throw new Error('The server took too long to respond.')
     throw new OfflineError('Backend is not reachable.')
@@ -44,8 +51,12 @@ function toVisit(v) {
     missing_info: v.missing_info ?? [],
     risk_alert: v.risk_alert || null,
     whatsapp_draft: v.whatsapp_draft ?? '',
+    done_steps: v.done_steps ?? [],
   }
 }
+
+/** GET /api/config: the Supabase project to log in to, or nulls when login is off. */
+export const getConfig = () => request('/api/config')
 
 /** GET /api/health: 'mock' when the backend was told to fake transcripts, else 'live'. */
 export async function getMode() {
@@ -57,6 +68,17 @@ export async function getMode() {
 export async function getVisits() {
   const data = await request('/api/visits')
   return data.map(toVisit)
+}
+
+/** PATCH /api/visits/:id with whatsapp_draft or done_steps. */
+export async function updateVisit(id, changes) {
+  return toVisit(
+    await request(`/api/visits/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(changes),
+    })
+  )
 }
 
 /** POST /api/visits/process with an audio file. */
@@ -89,5 +111,11 @@ export async function processSample() {
 /** Offline stand-in for processSample, after a pause that stands in for the AI. */
 export async function simulateVisit() {
   await new Promise((resolve) => setTimeout(resolve, 1100))
-  return { ...SAMPLE_VISIT, id: `sample_${Date.now()}`, timestamp: clockTime() }
+  return toVisit({
+    ...SAMPLE_VISIT,
+    id: `sample_${Date.now()}`,
+    date: toDateKey(),
+    timestamp: clockTime(),
+    is_local: true,
+  })
 }

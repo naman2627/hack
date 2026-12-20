@@ -16,7 +16,6 @@ BACKEND = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BACKEND))
 
 import extractor as ex  # noqa: E402
-import main  # noqa: E402
 
 
 def day(offset: int) -> str:
@@ -185,14 +184,6 @@ class ExtractTests(unittest.TestCase):
     def test_hindi_script_without_a_model_is_an_error(self):
         with keys(), self.assertRaises(ex.ExtractionError):
             ex.extract("शर्मा जी की दुकान")
-
-
-class ApiTests(unittest.TestCase):
-    def test_due_today_follows_the_dates(self):
-        with keys():
-            for text, expected in {"Payment aaj shaam tak": True, "Payment kal karenge": False}.items():
-                visit = main.Visit(id="1", timestamp="", transcript=text, **ex.extract(text))
-                self.assertEqual(main.stamp(visit).is_due_today, expected, text)
 
 
 if __name__ == "__main__":

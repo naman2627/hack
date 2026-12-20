@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
+import { LogOut } from 'lucide-react'
 
 const VIEWS = [
   { id: 'split', label: 'Split View', className: 'hidden lg:block' },
@@ -6,7 +7,7 @@ const VIEWS = [
   { id: 'manager', label: 'Manager Dashboard', className: '' },
 ]
 
-export default function Navbar({ view, onViewChange }) {
+export default function Navbar({ view, onViewChange, email, onLogOut }) {
   const navRef = useRef(null)
   const [thumb, setThumb] = useState(null)
 
@@ -59,6 +60,20 @@ export default function Navbar({ view, onViewChange }) {
             </button>
           ))}
         </nav>
+
+        {onLogOut && (
+          <div className="flex min-w-0 items-center justify-end gap-3">
+            <span className="hidden truncate text-sm text-muted xl:block">{email}</span>
+            <button
+              type="button"
+              onClick={onLogOut}
+              className="btn-quiet min-h-9 shrink-0 px-3.5"
+            >
+              <LogOut size={16} />
+              Log Out
+            </button>
+          </div>
+        )}
       </div>
     </header>
   )

@@ -1,5 +1,5 @@
 import { ShieldAlert, Store } from 'lucide-react'
-import { formatINR } from '../format'
+import { formatINR, toDateKey } from '../format'
 import { useCountUp } from '../useCountUp'
 
 /** Headline numbers. `stacked` fits them in a column beside the recorder. */
@@ -8,7 +8,7 @@ export default function Stats({ visits, stacked }) {
     .filter((v) => v.promised.payment_amount)
     .sort((a, b) => b.promised.payment_amount - a.promised.payment_amount)
   const total = useCountUp(payments.reduce((sum, v) => sum + v.promised.payment_amount, 0))
-  const visitCount = useCountUp(visits.length)
+  const visitCount = useCountUp(visits.filter((v) => !v.date || v.date === toDateKey()).length)
   const riskCount = useCountUp(visits.filter((v) => v.risk_alert !== null).length)
   const largest = payments[0]?.promised.payment_amount
 

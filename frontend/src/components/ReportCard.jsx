@@ -1,10 +1,10 @@
 import { CalendarDays, Check, IndianRupee, Package, TriangleAlert } from 'lucide-react'
-import { formatDate, formatINR } from '../format'
+import { formatDate, formatINR, visitTime } from '../format'
 import Avatar from './Avatar'
 import SentimentBadge from './SentimentBadge'
 import WhatsAppDraft from './WhatsAppDraft'
 
-export default function ReportCard({ visit, draft, onDraftChange, done, onDoneChange, onCopied }) {
+export default function ReportCard({ visit, draft, onDraftChange, onDraftSave, done, onDoneChange, onCopied }) {
   if (!visit) {
     return (
       <section className="card animate-rise p-6 text-center text-muted">
@@ -26,7 +26,7 @@ export default function ReportCard({ visit, draft, onDraftChange, done, onDoneCh
           <div className="min-w-0">
             <h2 className="text-xl font-bold leading-tight tracking-tight">{visit.client_name}</h2>
             <p className="mt-0.5 text-sm text-muted">
-              {visit.timestamp ? `Visited at ${visit.timestamp}` : 'Visit time not recorded'}
+              Visited {visitTime(visit)}
             </p>
           </div>
         </div>
@@ -139,7 +139,7 @@ export default function ReportCard({ visit, draft, onDraftChange, done, onDoneCh
         )}
       </div>
 
-      <WhatsAppDraft draft={draft} onChange={onDraftChange} onCopied={onCopied} />
+      <WhatsAppDraft draft={draft} onChange={onDraftChange} onSave={onDraftSave} onCopied={onCopied} />
     </article>
   )
 }

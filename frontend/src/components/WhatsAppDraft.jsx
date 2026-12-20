@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, Copy, Send } from 'lucide-react'
 
-export default function WhatsAppDraft({ draft, onChange, onCopied }) {
+export default function WhatsAppDraft({ draft, onChange, onSave, onCopied }) {
   const [copyState, setCopyState] = useState('idle')
   const textRef = useRef(null)
 
@@ -48,6 +48,7 @@ export default function WhatsAppDraft({ draft, onChange, onCopied }) {
         ref={textRef}
         value={draft}
         onChange={(e) => onChange(e.target.value)}
+        onBlur={onSave}
         rows={3}
         placeholder="Write a follow-up message"
         className="mt-2 block w-full resize-none overflow-hidden rounded-2xl border border-line bg-canvas px-3.5 py-3 text-base leading-normal placeholder:text-muted sm:text-[15px]"

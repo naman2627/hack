@@ -13,10 +13,12 @@ sys.path.insert(0, str(BACKEND))
 
 import extractor as ex  # noqa: E402
 import main  # noqa: E402
+import store  # noqa: E402
 
 # These keys, in this order, on every Visit.
 CONTRACT_KEYS = [
     "id",
+    "date",
     "timestamp",
     "client_name",
     "visit_summary",
@@ -28,19 +30,21 @@ CONTRACT_KEYS = [
     "sentiment",
     "is_due_today",
     "whatsapp_draft",
+    "done_steps",
     "transcript",
 ]
 
 
 @pytest.fixture()
-def client(monkeypatch) -> TestClient:
+def client(monkeypatch, tmp_path) -> TestClient:
     # Never call a paid API from a test, whatever backend/.env holds.
     for key in ("SARVAM_API_KEY", "OPENAI_API_KEY", "STT_PROVIDER"):
         monkeypatch.setattr(ex, key, "")
-    main.VISITS.clear()
+    monkeypatch.setattr(store, "SUPABASE_URL", "")
+    monkeypatch.setattr(store, "SUPABASE_KEY", "")
+    monkeypatch.setattr(store, "LOCAL_FILE", tmp_path / "visits.json")
     with TestClient(main.app) as c:
         yield c
-    main.VISITS.clear()
 
 
 def submit(client: TestClient, transcript: str):
@@ -105,3 +109,45 @@ def test_500_carries_cors_headers(client: TestClient, monkeypatch) -> None:
     assert res.status_code == 500
     assert res.headers.get("access-control-allow-origin") == "*"
     assert res.json()["error"]["code"] == "INTERNAL_ERROR"
+
+
+def test_edits_are_saved(client: TestClient) -> None:
+    visit = submit(client, "Payment aaj shaam tak clear karenge").json()
+    url = f"/api/visits/{visit['id']}"
+    assert visit["is_due_today"] and visit["done_steps"] == []
+
+    saved = client.patch(url, json={"whatsapp_draft": "Hi", "done_steps": [0]}).json()
+    assert (saved["whatsapp_draft"], saved["done_steps"]) == ("Hi", [0])
+    assert not saved["is_due_today"], "a finished visit is no longer due"
+    assert client.get("/api/visits").json() == [saved]
+
+    assert client.patch(url, json={}).status_code == 400
+    assert client.patch("/api/visits/nope", json={"done_steps": []}).status_code == 404
+
+
+def test_login_is_required_with_supabase(client: TestClient, monkeypatch) -> None:
+    monkeypatch.setattr(store, "SUPABASE_URL", "https://example.invalid")
+    monkeypatch.setattr(store, "SUPABASE_KEY", "sb_publishable_x")
+    monkeypatch.setattr(main, "extract", lambda _: pytest.fail("AI must not run without a login"))
+    for res in (
+        client.get("/api/visits"),
+        client.get("/api/visits/due-today"),
+        client.patch("/api/visits/x", json={"done_steps": []}),
+        submit(client, "Gupta ji se mila tha"),
+    ):
+        assert (res.status_code, res.json()["error"]["code"]) == (401, "LOGIN_REQUIRED")
+
+
+@pytest.mark.parametrize(
+    "url, key",
+    [
+        ("https://x.supabase.co", ""),
+        ("https://x.supabase.co", "sb_secret_abc"),
+        ("https://x.supabase.co", "e30.eyJyb2xlIjoic2VydmljZV9yb2xlIn0.x"),
+    ],
+)
+def test_unsafe_config_is_refused(monkeypatch, url: str, key: str) -> None:
+    monkeypatch.setattr(store, "SUPABASE_URL", url)
+    monkeypatch.setattr(store, "SUPABASE_KEY", key)
+    with pytest.raises(RuntimeError):
+        store.check_config()

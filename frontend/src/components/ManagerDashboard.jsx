@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { CalendarClock, Search, TriangleAlert } from 'lucide-react'
-import { formatDate, formatINR } from '../format'
+import { formatDate, formatINR, visitTime } from '../format'
 import Avatar from './Avatar'
 import SentimentBadge from './SentimentBadge'
 
@@ -185,7 +185,7 @@ function Row({ visit, index, selected, isNew, onSelect }) {
             >
               {visit.client_name}
             </button>
-            <p className="text-sm text-muted">{visit.timestamp ?? 'Time not recorded'}</p>
+            <p className="text-sm text-muted">{visitTime(visit)}</p>
           </div>
         </div>
         <p className="mt-2 text-sm leading-snug text-muted xl:hidden">{visit.visit_summary}</p>

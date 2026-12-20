@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { getMode, getVisits, OfflineError, processAudio, processSample, simulateVisit } from './api'
+import { CircleAlert } from 'lucide-react'
+import {
+  getMode,
+  getVisits,
+  OfflineError,
+  processAudio,
+  processSample,
+  simulateVisit,
+  updateVisit,
+} from './api'
 import Navbar from './components/Navbar'
 import VoiceRecorder from './components/VoiceRecorder'
 import ReportCard from './components/ReportCard'
@@ -10,20 +19,22 @@ import Toasts from './components/Toasts'
 
 const isDesktop = () => window.matchMedia('(min-width: 1024px)').matches
 
-export default function App() {
+export default function App({ email, onLogOut }) {
   const [view, setView] = useState(() => (isDesktop() ? 'split' : 'rep'))
   const [status, setStatus] = useState('checking')
   const [visits, setVisits] = useState([])
   const [selectedId, setSelectedId] = useState(null)
   const [newId, setNewId] = useState(null)
   const [busy, setBusy] = useState(false)
-  // Rep edits, kept per visit so switching rows never loses them.
+  const [loadError, setLoadError] = useState('')
+  // Rep edits, shown at once and then saved. Kept per visit so switching rows never loses them.
   const [drafts, setDrafts] = useState({})
   const [doneSteps, setDoneSteps] = useState({})
   const [popup, setPopup] = useState(null)
   const [toasts, setToasts] = useState([])
   const toastId = useRef(0)
   const reportRef = useRef(null)
+  const saving = useRef(Promise.resolve())
 
   const notify = (text) =>
     setToasts((list) => [...list.slice(-2), { id: ++toastId.current, text }])
@@ -35,8 +46,10 @@ export default function App() {
       setVisits((local) => [...local, ...list.filter((v) => !local.some((l) => l.id === v.id))])
       setSelectedId((id) => id ?? list[0]?.id ?? null)
       setStatus(mode)
-    } catch {
+      setLoadError('')
+    } catch (err) {
       setStatus('offline')
+      setLoadError(err instanceof OfflineError ? '' : err.message)
     }
   }, [])
 
@@ -116,9 +129,32 @@ export default function App() {
     if (!isDesktop()) revealReport()
   }
 
+  /** Saves edits one after another, so a slow early save cannot overwrite a later one. */
+  function save(visit, changes, undo) {
+    if (visit.is_local) return
+    saving.current = saving.current.then(async () => {
+      try {
+        const saved = await updateVisit(visit.id, changes)
+        setVisits((list) => list.map((v) => (v.id === saved.id ? { ...v, ...saved } : v)))
+      } catch {
+        undo?.()
+        notify('Not saved. Check your connection.')
+      }
+    })
+  }
+
+  function saveDraft() {
+    const draft = drafts[selected.id]
+    if (draft !== undefined && draft !== selected.whatsapp_draft) {
+      save(selected, { whatsapp_draft: draft })
+    }
+  }
+
   function changeDone(done) {
-    const before = doneSteps[selected.id] ?? []
-    setDoneSteps((all) => ({ ...all, [selected.id]: done }))
+    const { id } = selected
+    const before = doneSteps[id] ?? selected.done_steps
+    setDoneSteps((all) => ({ ...all, [id]: done }))
+    save(selected, { done_steps: done }, () => setDoneSteps((all) => ({ ...all, [id]: before })))
     if (done.length < before.length) return
     notify(done.length === selected.next_steps.length ? 'All next steps done' : 'Step completed')
   }
@@ -140,7 +176,8 @@ export default function App() {
         visit={selected}
         draft={drafts[selected?.id] ?? selected?.whatsapp_draft ?? ''}
         onDraftChange={(text) => setDrafts((all) => ({ ...all, [selected.id]: text }))}
-        done={doneSteps[selected?.id] ?? []}
+        onDraftSave={saveDraft}
+        done={doneSteps[selected?.id] ?? selected?.done_steps ?? []}
         onDoneChange={changeDone}
         onCopied={() => notify('Message copied')}
       />
@@ -159,9 +196,22 @@ export default function App() {
 
   return (
     <div className="min-h-screen">
-      <Navbar view={view} onViewChange={changeView} />
+      <Navbar view={view} onViewChange={changeView} email={email} onLogOut={onLogOut} />
 
       <main className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:py-8">
+        {loadError && (
+          <div
+            role="alert"
+            className="mb-6 flex animate-rise flex-wrap items-center gap-3 rounded-2xl border border-danger/30 bg-danger/10 px-4 py-3"
+          >
+            <CircleAlert size={18} className="shrink-0 text-danger" />
+            <p className="min-w-0 flex-1">{loadError}</p>
+            <button type="button" onClick={connect} className="btn-quiet min-h-9">
+              Try Again
+            </button>
+          </div>
+        )}
+
         {view === 'split' && (
           <div className="mb-10 grid gap-4 lg:grid-cols-[minmax(0,1fr)_400px] xl:gap-6">
             {recorder}

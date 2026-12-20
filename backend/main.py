@@ -1,4 +1,4 @@
-"""VoiceCRM - FastAPI app, CORS, in-memory store. The API is described in CONTRACT.md.
+"""VoiceCRM - FastAPI app and CORS. Visits are kept by store.py. The API is described in CONTRACT.md.
 
 Run:  python -m uvicorn main:app --reload --port 8000
 Recordings need a key in backend/.env. Sample notes work without one.
@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any, AsyncIterator, Dict, List, Literal, Optional
 from uuid import uuid4
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -34,14 +34,18 @@ from extractor import (
     transcribe,
 )
 
+import store as visit_store
+from store import StoreError, open_store
+
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    visit_store.check_config()
     load_samples()
     yield
 
 
-app = FastAPI(title="VoiceCRM API", version="2.0.0", lifespan=lifespan)
+app = FastAPI(title="VoiceCRM API", version="3.0.0", lifespan=lifespan)
 
 
 # Unhandled errors must be caught here, inside CORSMiddleware. Starlette's own
@@ -84,6 +88,7 @@ class NextStep(BaseModel):
 
 class Visit(BaseModel):
     id: str
+    date: str
     timestamp: str
     client_name: str
     visit_summary: str
@@ -95,7 +100,13 @@ class Visit(BaseModel):
     sentiment: Literal["Positive", "Neutral", "At-Risk"]
     is_due_today: bool = False
     whatsapp_draft: str
+    done_steps: List[int]
     transcript: str
+
+
+class VisitChanges(BaseModel):
+    whatsapp_draft: Optional[str] = None
+    done_steps: Optional[List[int]] = None
 
 
 class Sample(BaseModel):
@@ -105,18 +116,36 @@ class Sample(BaseModel):
 
 
 # ==========================================================================
-# In-memory store
+# Visits and samples
 # ==========================================================================
-VISITS: List[Visit] = []
 SAMPLES: List[Sample] = []
 
 
-def stamp(visit: Visit) -> Visit:
-    """Compute is_due_today at RESPONSE time: a promise or next step is due, or overdue (IST)."""
-    dates = [visit.promised.payment_due_date, *(step.due_date for step in visit.next_steps)]
-    today = today_ist().isoformat()
-    visit.is_due_today = any(d is not None and d <= today for d in dates)
+# Worked out from the row each time, so they are not saved inside the report.
+NOT_IN_REPORT = {"id", "date", "timestamp", "is_due_today", "whatsapp_draft", "done_steps"}
+
+
+def to_visit(row: Dict[str, Any]) -> Visit:
+    created = datetime.fromisoformat(row["created_at"]).astimezone(IST)
+    visit = Visit(
+        id=row["id"],
+        date=created.date().isoformat(),
+        timestamp=created.strftime("%I:%M %p"),
+        whatsapp_draft=row["whatsapp_draft"],
+        done_steps=row["done_steps"],
+        **row["report"],
+    )
+    visit.is_due_today = is_due(visit)
     return visit
+
+
+def is_due(visit: Visit) -> bool:
+    """True if a payment or next step is due or overdue in India and not ticked off yet."""
+    open_steps = [s.due_date for i, s in enumerate(visit.next_steps) if i not in visit.done_steps]
+    finished = bool(visit.next_steps) and not open_steps
+    dates = [] if finished else [visit.promised.payment_due_date, *open_steps]
+    today = today_ist().isoformat()
+    return any(d is not None and d <= today for d in dates)
 
 
 def next_id() -> str:
@@ -160,6 +189,11 @@ async def extraction_error(_: Request, exc: ExtractionError) -> JSONResponse:
     return error_response(502, "EXTRACTION_FAILED", str(exc))
 
 
+@app.exception_handler(StoreError)
+async def store_error(_: Request, exc: StoreError) -> JSONResponse:
+    return error_response(exc.status, exc.code, str(exc))
+
+
 @app.exception_handler(NotAVisitError)
 async def not_a_visit(_: Request, exc: NotAVisitError) -> JSONResponse:
     return error_response(422, "NOT_A_VISIT", str(exc))
@@ -173,9 +207,25 @@ async def validation_error(_: Request, exc: RequestValidationError) -> JSONRespo
 # ==========================================================================
 # Endpoints
 # ==========================================================================
+def user_store(request: Request):
+    """The logged-in user's visits, from the "Authorization: Bearer <token>" header."""
+    scheme, _, token = (request.headers.get("authorization") or "").partition(" ")
+    return open_store(token.strip() if scheme.lower() == "bearer" else "")
+
+
+@app.get("/api/config")
+def config() -> Dict[str, Optional[str]]:
+    """What the login page needs. The publishable key is meant to be public."""
+    return {
+        "supabase_url": visit_store.SUPABASE_URL or None,
+        "supabase_key": visit_store.SUPABASE_KEY or None,
+    }
+
+
 @app.post("/api/visits/process", response_model=Visit)
-async def process_visit(request: Request) -> Visit:
+async def process_visit(request: Request, store=Depends(user_store)) -> Visit:
     """Accepts multipart field `file`, or JSON {"transcript": "..."}."""
+    await run_in_threadpool(store.check_login)
     content_type = (request.headers.get("content-type") or "").lower()
     transcript = ""
 
@@ -204,26 +254,28 @@ async def process_visit(request: Request) -> Visit:
         raise HTTPException(status_code=400, detail="Provide an audio file or a transcript.")
 
     fields = await run_in_threadpool(extract, transcript)
-    visit = Visit(
-        id=next_id(),
-        timestamp=datetime.now(IST).strftime("%I:%M %p"),
-        transcript=transcript,
-        **fields,
-    )
-    stamp(visit)
-    VISITS.append(visit)
-    return visit
+    report = {key: value for key, value in fields.items() if key not in NOT_IN_REPORT}
+    report["transcript"] = transcript
+    row = await run_in_threadpool(store.add, next_id(), report, fields["whatsapp_draft"])
+    return to_visit(row)
 
 
-# NOTE: declared before any /api/visits/{visit_id} route so the literal path wins.
 @app.get("/api/visits/due-today", response_model=List[Visit])
-def visits_due_today() -> List[Visit]:
-    return [v for v in (stamp(x) for x in reversed(VISITS)) if v.is_due_today]
+def visits_due_today(store=Depends(user_store)) -> List[Visit]:
+    return [v for v in map(to_visit, store.list()) if v.is_due_today]
 
 
 @app.get("/api/visits", response_model=List[Visit])
-def list_visits() -> List[Visit]:
-    return [stamp(v) for v in reversed(VISITS)]
+def list_visits(store=Depends(user_store)) -> List[Visit]:
+    return [to_visit(row) for row in store.list()]
+
+
+@app.patch("/api/visits/{visit_id}", response_model=Visit)
+def update_visit(visit_id: str, changes: VisitChanges, store=Depends(user_store)) -> Visit:
+    values = changes.model_dump(exclude_none=True)
+    if not values:
+        raise HTTPException(status_code=400, detail="Nothing to save.")
+    return to_visit(store.update(visit_id, values))
 
 
 @app.get("/api/samples", response_model=List[Sample])

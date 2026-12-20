@@ -25,6 +25,10 @@ export function formatDate(value) {
   })
 }
 
+/** "10:15 AM" for a visit made today, "Sat, 19 Dec, 10:15 AM" for an older one. */
+export const visitTime = ({ date, timestamp }) =>
+  date && date !== toDateKey() ? `${formatDate(date)}, ${timestamp}` : timestamp
+
 /** Clock time `minutesAgo` minutes before now, e.g. "10:15 AM". */
 export const clockTime = (minutesAgo = 0) =>
   new Date(Date.now() - minutesAgo * 60000).toLocaleTimeString('en-US', {
